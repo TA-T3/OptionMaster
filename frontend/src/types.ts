@@ -259,3 +259,35 @@ export interface InstrumentLiveSnapshot {
   client_type: ClientTypeInfo;
   option_info: OptionLiveExtra | null;
 }
+
+export interface ScreenerContract {
+  ins_code: string;
+  symbol: string;
+  option_type: "call" | "put";
+  ua_ins_code: string;
+  ua_symbol: string;
+  ua_price: number;
+  ua_change_pct: number;
+  strike_price: number;
+  end_date: number;
+  dte: number;
+  contract_size: number;
+  last_price: number;
+  closing_price: number;
+  change_pct: number;
+  volume: number;
+  trades: number;
+  value: number;
+  open_interest: number;
+  bid: number;
+  ask: number;
+  moneyness: "ITM" | "ATM" | "OTM" | null;
+}
+
+export interface ScreenerResponse {
+  data_source: string;
+  underlyings_count: number;
+  count: number;
+  fetched_at_tehran: string;
+  items: ScreenerContract[];
+}

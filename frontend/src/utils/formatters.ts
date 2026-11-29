@@ -124,11 +124,16 @@ export function formatSignedDelta(val: number, maxDecimals = 0): string {
  * Format signed percentage ("+1.90%", "-14.78%", "0.00%").
  */
 export function formatSignedPct(pct: number | null | undefined, decimals = 2): string {
-  if (pct === null || pct === undefined || Number.isNaN(pct) || Math.abs(pct) < 1e-9) {
-    return `${(0).toFixed(decimals)}%`;
+  const zeroStr = `${(0).toFixed(decimals)}%`;
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) {
+    return zeroStr;
+  }
+  const absFixed = Math.abs(pct).toFixed(decimals);
+  if (Number(absFixed) === 0) {
+    return zeroStr;
   }
   const sign = pct > 0 ? "+" : "-";
-  return `${sign}${Math.abs(pct).toFixed(decimals)}%`;
+  return `${sign}${absFixed}%`;
 }
 
 /**

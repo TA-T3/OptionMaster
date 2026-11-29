@@ -3,6 +3,7 @@ import {
   fetchCandlesResponse,
   fetchInstrumentLive,
   fetchMarketOverview,
+  fetchMarketScreener,
   fetchOptionChain,
   fetchQualityReport,
   fetchTicksResponse,
@@ -12,7 +13,9 @@ import {
 import { CandlestickChart } from "./components/CandlestickChart";
 import { LiveQuotePanel } from "./components/LiveQuotePanel";
 import { MarketHeader } from "./components/MarketHeader";
+import { MarketScreener } from "./components/MarketScreener";
 import { OptionChainTable } from "./components/OptionChainTable";
+import { PayoffSimulator } from "./components/PayoffSimulator";
 import { QualityDashboard } from "./components/QualityDashboard";
 import { ChevronDownIcon } from "./components/ui/Icons";
 import { SegmentedControl, SegmentedItem } from "./components/ui/SegmentedControl";
@@ -26,6 +29,7 @@ import {
   OptionChainResponse,
   OptionChainRow,
   QualityReport,
+  ScreenerContract,
   UnderlyingAsset,
 } from "./types";
 import { formatInt, formatJalaliDate, formatTimeFromIso } from "./utils/formatters";
@@ -37,7 +41,7 @@ import {
 } from "./utils/optionAnalytics";
 
 type Timeframe = "1m" | "5m" | "15m" | "1h" | "1d";
-type LowerTab = "chain" | "ticks" | "quality";
+type LowerTab = "chain" | "screener" | "payoff" | "ticks" | "quality";
 
 const TIMEFRAME_ITEMS: Array<SegmentedItem<Timeframe>> = [
   { value: "1m", label: "1د" },
@@ -117,6 +121,9 @@ export const App: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>("");
   const [uaDailyCandles, setUaDailyCandles] = useState<OhlcvCandle[]>([]);
+  const [screenerItems, setScreenerItems] = useState<ScreenerContract[]>([]);
+  const [screenerLoading, setScreenerLoading] = useState<boolean>(false);
+  const [screenerError, setScreenerError] = useState<string | null>(null);
   const [analyticsSettings, setAnalyticsSettings] = useState<OptionAnalyticsSettings>(() =>
     loadAnalyticsSettings()
   );
@@ -128,6 +135,11 @@ export const App: React.FC = () => {
 
   const selectedOptionRef = useRef(selectedOption);
   selectedOptionRef.current = selectedOption;
+  const activeLowerTabRef = useRef<LowerTab>(activeLowerTab);
+  activeLowerTabRef.current = activeLowerTab;
+  const uaCandleSeqRef = useRef<number>(0);
+  const optCandleSeqRef = useRef<number>(0);
+  const pollAbortRef = useRef<AbortController | null>(null);
 
   const isAbortErr = (err: unknown): boolean =>
     err instanceof DOMException && err.name === "AbortError";
@@ -209,21 +221,24 @@ export const App: React.FC = () => {
     return () => controller.abort();
   }, [selectedUa, selectedDate, includeExpired]);
 
-  // Underlying candles
+  // Underlying candles (sequence-guarded against concurrent polling)
   useEffect(() => {
     if (!selectedUa) return;
+    pollAbortRef.current?.abort();
+    const seq = ++uaCandleSeqRef.current;
     const controller = new AbortController();
     setUaCandlesLoading(true);
 
     fetchCandlesResponse(selectedUa, timeframe, selectedDate, controller.signal)
       .then((res) => {
+        if (controller.signal.aborted || seq !== uaCandleSeqRef.current) return;
         setUaCandles(res.candles);
         setUaCandleTf(res.timeframe as Timeframe);
         setUaEffectiveDate(res.effective_date);
         setUaCandlesLoading(false);
       })
       .catch((err) => {
-        if (!isAbortErr(err)) {
+        if (!isAbortErr(err) && seq === uaCandleSeqRef.current) {
           console.error(err);
           setUaCandlesLoading(false);
         }
@@ -248,13 +263,12 @@ export const App: React.FC = () => {
     return () => controller.abort();
   }, [selectedUa]);
 
-  // Selected option live quote, candles, and synchronized ticks
+  // Selected option live quote and synchronized ticks (independent of timeframe changes)
   useEffect(() => {
     if (!selectedOption.insCode) return;
     const controller = new AbortController();
     const code = selectedOption.insCode;
     setOptQuoteLoading(true);
-    setOptCandlesLoading(true);
     setTicksLoading(true);
 
     fetchInstrumentLive(code, controller.signal)
@@ -266,20 +280,6 @@ export const App: React.FC = () => {
         if (!isAbortErr(err)) {
           setOptLive(null);
           setOptQuoteLoading(false);
-        }
-      });
-
-    fetchCandlesResponse(code, timeframe, selectedDate, controller.signal)
-      .then((res) => {
-        setOptionCandles(res.candles);
-        setOptCandleTf(res.timeframe as Timeframe);
-        setOptEffectiveDate(res.effective_date);
-        setOptCandlesLoading(false);
-      })
-      .catch((err) => {
-        if (!isAbortErr(err)) {
-          console.error(err);
-          setOptCandlesLoading(false);
         }
       });
 
@@ -297,57 +297,133 @@ export const App: React.FC = () => {
       });
 
     return () => controller.abort();
+  }, [selectedOption.insCode, selectedDate]);
+
+  // Selected option candles (sequence-guarded against concurrent polling)
+  useEffect(() => {
+    if (!selectedOption.insCode) return;
+    pollAbortRef.current?.abort();
+    const seq = ++optCandleSeqRef.current;
+    const controller = new AbortController();
+    const code = selectedOption.insCode;
+    setOptCandlesLoading(true);
+
+    fetchCandlesResponse(code, timeframe, selectedDate, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted || seq !== optCandleSeqRef.current) return;
+        setOptionCandles(res.candles);
+        setOptCandleTf(res.timeframe as Timeframe);
+        setOptEffectiveDate(res.effective_date);
+        setOptCandlesLoading(false);
+      })
+      .catch((err) => {
+        if (!isAbortErr(err) && seq === optCandleSeqRef.current) {
+          console.error(err);
+          setOptCandlesLoading(false);
+        }
+      });
+
+    return () => controller.abort();
   }, [selectedOption.insCode, timeframe, selectedDate]);
+
+  // Lazy load Market Screener only when user activates the Screener tab
+  const loadScreenerData = useCallback((signal?: AbortSignal) => {
+    setScreenerLoading(true);
+    setScreenerError(null);
+    return fetchMarketScreener(signal)
+      .then((res) => {
+        if (signal?.aborted) return;
+        setScreenerItems(res.items);
+        setScreenerLoading(false);
+      })
+      .catch((err) => {
+        if (!isAbortErr(err)) {
+          setScreenerError(err instanceof Error ? err.message : "خطا در دریافت اطلاعات");
+          setScreenerLoading(false);
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    if (activeLowerTab !== "screener") return;
+    const controller = new AbortController();
+    void loadScreenerData(controller.signal);
+    return () => controller.abort();
+  }, [activeLowerTab, loadScreenerData]);
 
   // Unified live refresh function (called by polling & manual button)
   const runLiveRefresh = useCallback(
     async (bustServerCache: boolean) => {
       if (!selectedUa) return;
+      pollAbortRef.current?.abort();
+      const pollController = new AbortController();
+      pollAbortRef.current = pollController;
+      const { signal } = pollController;
+      const uaSeq = uaCandleSeqRef.current;
+      const optSeq = optCandleSeqRef.current;
+
       setIsRefreshing(true);
       try {
         if (bustServerCache) {
           await triggerLiveRefresh();
         }
+        if (signal.aborted) return;
+
         const [mo, uas, chainRes, uaSnap, uaCandleRes] = await Promise.all([
-          fetchMarketOverview(),
-          fetchUnderlyings(),
-          fetchOptionChain(selectedUa, selectedDate, includeExpired),
-          fetchInstrumentLive(selectedUa).catch(() => null),
-          fetchCandlesResponse(selectedUa, timeframe, selectedDate),
+          fetchMarketOverview(signal),
+          fetchUnderlyings(signal),
+          fetchOptionChain(selectedUa, selectedDate, includeExpired, signal),
+          fetchInstrumentLive(selectedUa, signal).catch(() => null),
+          fetchCandlesResponse(selectedUa, timeframe, selectedDate, signal),
         ]);
+        if (signal.aborted) return;
 
         setMarketOverview(mo);
         setLastUpdatedLabel(mo.tehran_time);
         setUnderlyings(uas);
         setChainData(chainRes);
         if (uaSnap) setUaLive(uaSnap);
-        setUaCandles(uaCandleRes.candles);
-        setUaCandleTf(uaCandleRes.timeframe as Timeframe);
-        setUaEffectiveDate(uaCandleRes.effective_date);
+        if (uaSeq === uaCandleSeqRef.current) {
+          setUaCandles(uaCandleRes.candles);
+          setUaCandleTf(uaCandleRes.timeframe as Timeframe);
+          setUaEffectiveDate(uaCandleRes.effective_date);
+        }
 
         const optCode = selectedOptionRef.current.insCode;
         if (optCode) {
           const [optSnap, optCandleRes, tickRes] = await Promise.all([
-            fetchInstrumentLive(optCode).catch(() => null),
-            fetchCandlesResponse(optCode, timeframe, selectedDate),
-            fetchTicksResponse(optCode, selectedDate, 300),
+            fetchInstrumentLive(optCode, signal).catch(() => null),
+            fetchCandlesResponse(optCode, timeframe, selectedDate, signal),
+            fetchTicksResponse(optCode, selectedDate, 300, signal),
           ]);
+          if (signal.aborted) return;
           if (optSnap) setOptLive(optSnap);
-          setOptionCandles(optCandleRes.candles);
-          setOptCandleTf(optCandleRes.timeframe as Timeframe);
-          setOptEffectiveDate(optCandleRes.effective_date);
+          if (optSeq === optCandleSeqRef.current) {
+            setOptionCandles(optCandleRes.candles);
+            setOptCandleTf(optCandleRes.timeframe as Timeframe);
+            setOptEffectiveDate(optCandleRes.effective_date);
+          }
           setMatchedTicks(tickRes.ticks);
           setTicksEffectiveDate(tickRes.effective_date);
         }
 
-        fetchQualityReport().then(setQualityReport).catch(() => {});
+        if (activeLowerTabRef.current === "screener") {
+          void loadScreenerData(signal);
+        }
+
+        fetchQualityReport(signal).then(setQualityReport).catch(() => {});
       } catch {
-        // Ignore transient polling errors cleanly
+        // Ignore transient or aborted polling errors cleanly
       } finally {
-        setIsRefreshing(false);
+        if (pollAbortRef.current === pollController) {
+          pollAbortRef.current = null;
+        }
+        if (!signal.aborted) {
+          setIsRefreshing(false);
+        }
       }
     },
-    [selectedUa, selectedDate, includeExpired, timeframe]
+    [selectedUa, selectedDate, includeExpired, timeframe, loadScreenerData]
   );
 
   // Live polling interval
@@ -389,6 +465,15 @@ export const App: React.FC = () => {
         badge: chainData ? chainData.count : 0,
       },
       {
+        value: "screener",
+        label: "دیده‌بان کل بازار",
+        badge: screenerItems.length > 0 ? screenerItems.length : undefined,
+      },
+      {
+        value: "payoff",
+        label: "شبیه‌ساز سود و زیان",
+      },
+      {
         value: "ticks",
         label: "ریزمعاملات همگام",
         badge: matchedTicks.length,
@@ -400,7 +485,18 @@ export const App: React.FC = () => {
         badgeTone: qualityReport?.meets_98_pct_target ? "bull" : "warn",
       },
     ],
-    [chainData, matchedTicks.length, qualityReport]
+    [chainData, screenerItems.length, matchedTicks.length, qualityReport]
+  );
+
+  const handleSelectFromScreener = useCallback(
+    (uaInsCode: string, insCode: string, symbol: string) => {
+      selectedOptionRef.current = { insCode, symbol };
+      setSelectedOption({ insCode, symbol });
+      setSelectedDate(undefined);
+      setSelectedUa(uaInsCode);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    []
   );
 
   const displayedTicks = [...matchedTicks].reverse();
@@ -622,6 +718,10 @@ export const App: React.FC = () => {
                 ? `جلسه معاملاتی ${formatJalaliDate(ticksEffectiveDate)} • ${displayedTicks.length} معامله اخیر`
                 : activeLowerTab === "chain"
                 ? `برای تغییر نمودار و ریزمعاملات روی نماد اختیار کلیک کنید`
+                : activeLowerTab === "screener"
+                ? `کلیک روی هر ردیف، پایه و قرارداد را بلافاصله در ترمینال بارگذاری می‌کند`
+                : activeLowerTab === "payoff"
+                ? `شبیه‌سازی سود و زیان استراتژی‌های چندپا و منحنی قبل از سررسید (T+0)`
                 : `تطبیق داده‌های تیک با آمار پایان روز`}
             </span>
           </div>
@@ -636,6 +736,34 @@ export const App: React.FC = () => {
               hvIsFallback={hvInfo.isFallback}
               analyticsSettings={analyticsSettings}
               onChangeAnalyticsSettings={handleAnalyticsSettingsChange}
+            />
+          )}
+
+          {activeLowerTab === "screener" && (
+            <MarketScreener
+              items={screenerItems}
+              loading={screenerLoading}
+              error={screenerError}
+              selectedOptionInsCode={selectedOption.insCode}
+              activeUaInsCode={selectedUa}
+              activeUaHv={hvInfo.hv}
+              hvIsFallback={hvInfo.isFallback}
+              analyticsSettings={analyticsSettings}
+              onChangeAnalyticsSettings={handleAnalyticsSettingsChange}
+              onRefresh={() => void loadScreenerData()}
+              onSelectContract={handleSelectFromScreener}
+            />
+          )}
+
+          {activeLowerTab === "payoff" && (
+            <PayoffSimulator
+              uaSymbol={chainData?.symbol || uaLive?.symbol || ""}
+              spotPrice={effectiveSpot || chainData?.underlying_price || 0}
+              chain={chainData?.chain || []}
+              selectedOptionInsCode={selectedOption.insCode}
+              optLive={optLive}
+              histVolatility={hvInfo.hv}
+              analyticsSettings={analyticsSettings}
             />
           )}
 

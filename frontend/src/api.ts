@@ -6,6 +6,7 @@ import {
   OptionChainResponse,
   OptionContract,
   QualityReport,
+  ScreenerResponse,
   UnderlyingAsset,
 } from "./types";
 
@@ -144,4 +145,8 @@ export async function fetchTicks(
 
 export async function fetchQualityReport(signal?: AbortSignal): Promise<QualityReport> {
   return fetchJson<QualityReport>("/quality-report", { signal });
+}
+
+export async function fetchMarketScreener(signal?: AbortSignal): Promise<ScreenerResponse> {
+  return fetchJson<ScreenerResponse>("/live/screener", { signal });
 }
