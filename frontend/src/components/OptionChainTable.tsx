@@ -9,6 +9,7 @@ import {
 import {
   computeOptionAnalytics,
   DEFAULT_HIST_VOLATILITY,
+  formatBsDiffPct,
   LiquidityStatus,
   MoneynessStatus,
   OptionAnalyticsResult,
@@ -225,7 +226,7 @@ function renderAnalyticsSideCells(
   sideTintClass: string,
   dimmed: boolean
 ) {
-  const cellBg = `${sideTintClass} ${dimmed ? "opacity-35" : ""}`;
+  const cellBg = `${sideTintClass} ${dimmed ? "opacity-25" : ""}`;
   if (!hasContract || !analytics) {
     return (
       <>
@@ -334,7 +335,7 @@ function renderAnalyticsSideCells(
       >
         {analytics.bsDiffPct !== null ? (
           <bdi dir="ltr" className={`font-medium ${bsColor}`}>
-            {formatSignedPct(analytics.bsDiffPct, 1)}
+            {formatBsDiffPct(analytics.bsDiffPct)}
           </bdi>
         ) : (
           <span className="text-[#636E7B]">—</span>
@@ -390,6 +391,20 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
   const riskFreeRate = analyticsSettings.riskFreeRatePct / 100;
 
   const enrichedRows = useMemo<EnrichedChainRow[]>(() => {
+    // Identify nearest strike distance per expiry so ATM filter always highlights
+    // closest-to-spot strikes (even when spot sits slightly outside ±2%, e.g. 2.14%)
+    const minDistByExpiry = new Map<number, number>();
+    for (const row of chain) {
+      const spot = spotPrice > 0 ? spotPrice : row.underlying_price;
+      if (spot > 0 && row.strike_price > 0) {
+        const dist = Math.abs(row.strike_price - spot);
+        const prev = minDistByExpiry.get(row.end_date);
+        if (prev === undefined || dist < prev) {
+          minDistByExpiry.set(row.end_date, dist);
+        }
+      }
+    }
+
     return chain.map((row) => {
       const spot = spotPrice > 0 ? spotPrice : row.underlying_price;
       const callResolved = row.call_ins_code
@@ -437,14 +452,27 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
           })
         : null;
 
+      const minDist = minDistByExpiry.get(row.end_date);
+      const isNearestAtm =
+        spot > 0 &&
+        minDist !== undefined &&
+        Math.abs(Math.abs(row.strike_price - spot) - minDist) < 1e-9;
+
+      const baseCallMoneyness = callAnalytics?.moneyness ?? row.call_moneyness;
+      const basePutMoneyness = putAnalytics?.moneyness ?? row.put_moneyness;
+      const callMoneyness: MoneynessStatus | null =
+        isNearestAtm && row.call_ins_code ? "ATM" : baseCallMoneyness;
+      const putMoneyness: MoneynessStatus | null =
+        isNearestAtm && row.put_ins_code ? "ATM" : basePutMoneyness;
+
       return {
         row,
         callPrice: callResolved.price,
         putPrice: putResolved.price,
         callAnalytics,
         putAnalytics,
-        callMoneyness: callAnalytics?.moneyness ?? row.call_moneyness,
-        putMoneyness: putAnalytics?.moneyness ?? row.put_moneyness,
+        callMoneyness,
+        putMoneyness,
       };
     });
   }, [chain, spotPrice, analyticsSettings.priceBasis, riskFreeRate, histVolatility]);
@@ -650,11 +678,11 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                   <th className="py-2 px-1.5 font-semibold text-[#26A69A]">اختیار خرید (Call)</th>
                   <th className="py-2 px-1 font-medium">قیمت</th>
                   <th className="py-2 px-1 font-medium" title="درصد فاصله تا نقطه سربه‌سر">
-                    سربه‌سر٪
+                    سربه‌سر%
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("call_spread")}>
                     <SortHeaderButton
-                      label="اسپرد٪"
+                      label="اسپرد%"
                       sortKey="call_spread"
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
@@ -750,11 +778,11 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                   <th className="py-2 px-1.5 font-semibold text-[#EF5350]">اختیار فروش (Put)</th>
                   <th className="py-2 px-1 font-medium">قیمت</th>
                   <th className="py-2 px-1 font-medium" title="درصد فاصله تا نقطه سربه‌سر">
-                    سربه‌سر٪
+                    سربه‌سر%
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("put_spread")}>
                     <SortHeaderButton
-                      label="اسپرد٪"
+                      label="اسپرد%"
                       sortKey="put_spread"
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
@@ -827,8 +855,8 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                     (moneynessFilter === "ITM" || moneynessFilter === "OTM") &&
                     putMoneyness !== moneynessFilter;
 
-                  const callBg = `bg-[#26A69A]/[0.03] ${callDimmed ? "opacity-35" : ""}`;
-                  const putBg = `bg-[#EF5350]/[0.03] ${putDimmed ? "opacity-35" : ""}`;
+                  const callBg = `bg-[#26A69A]/[0.03] ${callDimmed ? "opacity-25" : ""}`;
+                  const putBg = `bg-[#EF5350]/[0.03] ${putDimmed ? "opacity-25" : ""}`;
 
                   return (
                     <tr
@@ -900,8 +928,10 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                         {formatInt(row.strike_price)}
                       </td>
                       <td className="py-1.5 px-1.5 bg-[#141A24] border-l border-[#232B39] text-[#8B949E]">
-                        {formatJalaliDate(row.end_date)}{" "}
-                        <span className="text-[#636E7B]">({row.dte}ر)</span>
+                        <bdi dir="ltr">{formatJalaliDate(row.end_date)}</bdi>{" "}
+                        <bdi dir="rtl" className="text-[#636E7B]">
+                          ({row.dte} روز)
+                        </bdi>
                       </td>
 
                       {/* Put side */}

@@ -570,6 +570,9 @@ export const App: React.FC = () => {
               accent="accent"
               loading={Boolean(selectedUa)}
               isUpdating={uaQuoteLoading}
+              histVolatility={hvInfo.hv}
+              hvIsFallback={hvInfo.isFallback}
+              analyticsSettings={analyticsSettings}
             />
             <CandlestickChart
               title={`نمودار دارایی پایه: ${chainData?.symbol || "—"}`}

@@ -14,6 +14,7 @@ import {
   computeOptionAnalytics,
   DEFAULT_ANALYTICS_SETTINGS,
   DEFAULT_HIST_VOLATILITY,
+  formatBsDiffPct,
   LiquidityStatus,
   OptionAnalyticsSettings,
   resolveOptionPrice,
@@ -27,6 +28,7 @@ interface LiveQuotePanelProps {
   isUpdating?: boolean;
   underlyingPrice?: number;
   histVolatility?: number;
+  hvIsFallback?: boolean;
   analyticsSettings?: OptionAnalyticsSettings;
 }
 
@@ -67,6 +69,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
   isUpdating = false,
   underlyingPrice = 0,
   histVolatility = DEFAULT_HIST_VOLATILITY,
+  hvIsFallback = false,
   analyticsSettings = DEFAULT_ANALYTICS_SETTINGS,
 }) => {
   const bestBid = snapshot?.best_limits?.[0]?.bid_price ?? 0;
@@ -361,7 +364,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
             ? `افت تقریبی ارزش زمانی این قرارداد در هر روز (با ثابت ماندن قیمت پایه): ${thetaStr} ریال.`
             : "تتای روزانه برای قرارداد منقضی یا بدون داده تعریف نشده است.";
 
-        const bsDiffStr = a.bsDiffPct !== null ? formatSignedPct(a.bsDiffPct, 1) : "—";
+        const bsDiffStr = formatBsDiffPct(a.bsDiffPct);
         const bsDiffColor =
           a.bsDiffPct === null
             ? "text-[#636E7B]"
@@ -398,33 +401,86 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
                 {levStr}
               </bdi>
             </span>
-            <span className="whitespace-nowrap cursor-help" title={ivTooltip}>
-              {"IV\u200F: "}
-              <bdi dir="ltr" className={`font-medium ${a.impliedVolatility !== null ? "text-[#E6EDF3]" : "text-[#636E7B]"}`}>
+            <span
+              dir="ltr"
+              className="inline-flex items-center gap-1 whitespace-nowrap cursor-help"
+              title={ivTooltip}
+            >
+              <span>IV:</span>
+              <span className={`font-medium ${a.impliedVolatility !== null ? "text-[#E6EDF3]" : "text-[#636E7B]"}`}>
                 {ivStr}
-              </bdi>
+              </span>
             </span>
-            <span className="whitespace-nowrap cursor-help" title={deltaTooltip}>
-              {"Δ\u200F: "}
-              <bdi dir="ltr" className={`font-medium ${deltaColor}`}>
-                {deltaStr}
-              </bdi>
+            <span
+              dir="ltr"
+              className="inline-flex items-center gap-1 whitespace-nowrap cursor-help"
+              title={deltaTooltip}
+            >
+              <span>Δ:</span>
+              <span className={`font-medium ${deltaColor}`}>{deltaStr}</span>
             </span>
-            <span className="whitespace-nowrap cursor-help" title={thetaTooltip}>
-              {"Θ\u200F: "}
-              <bdi dir="ltr" className={`font-medium ${thetaColor}`}>
-                {thetaStr}
-              </bdi>
+            <span
+              dir="ltr"
+              className="inline-flex items-center gap-1 whitespace-nowrap cursor-help"
+              title={thetaTooltip}
+            >
+              <span>Θ:</span>
+              <span className={`font-medium ${thetaColor}`}>{thetaStr}</span>
             </span>
-            <span className="whitespace-nowrap cursor-help" title={bsTooltip}>
-              {"BS\u200F: "}
-              <bdi dir="ltr" className={`font-medium ${bsDiffColor}`}>
-                {bsDiffStr}
-              </bdi>
+            <span
+              dir="ltr"
+              className="inline-flex items-center gap-1 whitespace-nowrap cursor-help"
+              title={bsTooltip}
+            >
+              <span>BS:</span>
+              <span className={`font-medium ${bsDiffColor}`}>{bsDiffStr}</span>
             </span>
           </div>
         );
       })()}
+
+      {/* Row 3.5 (Underlying): Matching-height analytics parameters summary for card alignment */}
+      {!opt && (
+        <div
+          data-testid="underlying-analytics-strip"
+          className="px-3 py-1.5 bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#8B949E] t-num"
+        >
+          <span
+            className="whitespace-nowrap cursor-help"
+            title={
+              hvIsFallback
+                ? "به‌دلیل ناکافی بودن کندل‌های روزانه پایه، از مقدار پیش‌فرض ۴۵٪ استفاده شده است."
+                : "نوسان تاریخی سالانه سهم پایه محاسبه‌شده از بازده لگاریتمی کندل‌های روزانه."
+            }
+          >
+            نوسان تاریخی (HV):{" "}
+            <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+              {Math.round(histVolatility * 100)}%
+            </bdi>
+            {hvIsFallback && <span className="text-[#636E7B] mr-1">(پیش‌فرض)</span>}
+          </span>
+          <span className="text-[#232B39] hidden sm:inline">·</span>
+          <span
+            className="whitespace-nowrap cursor-help"
+            title="نرخ بهره بدون ریسک سالانه مورد استفاده در مدل بلک‌شولز (قابل تغییر در تنظیمات تحلیل)."
+          >
+            نرخ بدون ریسک:{" "}
+            <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+              {analyticsSettings.riskFreeRatePct}%
+            </bdi>
+          </span>
+          <span className="text-[#232B39] hidden sm:inline">·</span>
+          <span
+            className="whitespace-nowrap cursor-help"
+            title="مبنای قیمت قرارداد اختیار برای محاسبه سربه‌سر، نوسان ضمنی و اختلاف بلک‌شولز."
+          >
+            مبنای تحلیل:{" "}
+            <span className="text-[#3B82F6] font-medium">
+              {analyticsSettings.priceBasis === "ask" ? "بهترین عرضه (Ask)" : "آخرین معامله"}
+            </span>
+          </span>
+        </div>
+      )}
 
       {/* Row 4: Split 5-Level Order Book + Real/Legal */}
       <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x xl:divide-x-reverse divide-[#232B39]">

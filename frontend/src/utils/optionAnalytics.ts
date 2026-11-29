@@ -481,7 +481,7 @@ export function computeOptionAnalytics(input: OptionAnalyticsInput): OptionAnaly
     );
     if (bsBase && Number.isFinite(bsBase.price)) {
       bsPrice = bsBase.price;
-      if (optionPrice > 0 && bsBase.price > 1e-6) {
+      if (optionPrice > 0 && bsBase.price >= 0.5) {
         const diff = ((optionPrice - bsBase.price) / bsBase.price) * 100;
         bsDiffPct = Number.isFinite(diff) ? diff : null;
       }
@@ -536,4 +536,19 @@ export function computeOptionAnalytics(input: OptionAnalyticsInput): OptionAnaly
     usedRiskFreeRate,
     usedOptionPrice: optionPrice,
   };
+}
+
+/**
+ * Format Black-Scholes percentage difference cleanly, capping extreme >999% outliers
+ * so deep OTM contracts never break table layout.
+ */
+export function formatBsDiffPct(bsDiffPct: number | null | undefined): string {
+  if (bsDiffPct === null || bsDiffPct === undefined || !Number.isFinite(bsDiffPct)) {
+    return "—";
+  }
+  if (bsDiffPct > 999) return "> +999%";
+  if (bsDiffPct < -999) return "< -999%";
+  if (Math.abs(bsDiffPct) < 0.05) return "0.0%";
+  const sign = bsDiffPct > 0 ? "+" : "-";
+  return `${sign}${Math.abs(bsDiffPct).toFixed(1)}%`;
 }

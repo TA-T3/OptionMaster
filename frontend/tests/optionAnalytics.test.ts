@@ -7,6 +7,7 @@ import {
   computeOptionAnalytics,
   computeSpreadMetrics,
   DEFAULT_HIST_VOLATILITY,
+  formatBsDiffPct,
   normCdf,
   normPdf,
   resolveOptionPrice,
@@ -164,4 +165,26 @@ test("Spread classification, moneyness, HV calculation, and price basis fallback
   assert.deepEqual(resolveOptionPrice(110, 115, "ask"), { price: 115, usedBasis: "ask" });
   assert.deepEqual(resolveOptionPrice(110, 0, "ask"), { price: 110, usedBasis: "last" });
   assert.deepEqual(resolveOptionPrice(110, 115, "last"), { price: 110, usedBasis: "last" });
+});
+
+test("Extreme BS% values are guarded and capped safely", () => {
+  // Deep OTM short-DTE contract with bsPrice < 0.5 Rial -> bsDiffPct is null
+  const tinyBs = computeOptionAnalytics({
+    spot: 1635,
+    strike: 3200,
+    optionPrice: 5,
+    dte: 10,
+    type: "call",
+    riskFreeRate: 0.3,
+    histVolatility: 0.35,
+  });
+  assert.ok(tinyBs.bsPrice !== null && tinyBs.bsPrice < 0.5);
+  assert.equal(tinyBs.bsDiffPct, null);
+
+  assert.equal(formatBsDiffPct(null), "—");
+  assert.equal(formatBsDiffPct(6176589.2), "> +999%");
+  assert.equal(formatBsDiffPct(-1500), "< -999%");
+  assert.equal(formatBsDiffPct(0.01), "0.0%");
+  assert.equal(formatBsDiffPct(-3.24), "-3.2%");
+  assert.equal(formatBsDiffPct(63.54), "+63.5%");
 });
