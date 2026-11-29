@@ -14,6 +14,8 @@ test("normalizePathname maps valid routes and falls back unknown paths to /", ()
   assert.deepEqual(normalizePathname("/"), { route: "/", isFallback: false });
   assert.deepEqual(normalizePathname("/screener"), { route: "/screener", isFallback: false });
   assert.deepEqual(normalizePathname("/screener/"), { route: "/screener", isFallback: false });
+  assert.deepEqual(normalizePathname("/scanner"), { route: "/scanner", isFallback: false });
+  assert.deepEqual(normalizePathname("/Scanner/"), { route: "/scanner", isFallback: false });
   assert.deepEqual(normalizePathname("/PayOff/"), { route: "/payoff", isFallback: false });
   assert.deepEqual(normalizePathname("/validation"), { route: "/validation", isFallback: false });
   assert.deepEqual(normalizePathname("/unknown-page"), { route: "/", isFallback: true });

@@ -315,7 +315,9 @@ def create_app(
                         "value": value,
                         "open_interest": int(row.get(f"{side}_oi") or 0),
                         "bid": float(row.get(f"{side}_bid") or 0.0),
+                        "bid_qty": float(row.get(f"{side}_bid_qty") or 0.0),
                         "ask": float(row.get(f"{side}_ask") or 0.0),
+                        "ask_qty": float(row.get(f"{side}_ask_qty") or 0.0),
                         "moneyness": row.get(f"{side}_moneyness"),
                     }
                 )

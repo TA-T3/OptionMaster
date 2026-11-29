@@ -280,7 +280,9 @@ export interface ScreenerContract {
   value: number;
   open_interest: number;
   bid: number;
+  bid_qty?: number;
   ask: number;
+  ask_qty?: number;
   moneyness: "ITM" | "ATM" | "OTM" | null;
 }
 

@@ -19,6 +19,13 @@ import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
 import { RefreshIcon, XIcon } from "./ui/Icons";
 import { TerminalSelect, TerminalSelectOption } from "./ui/TerminalSelect";
 
+export interface ExternalPayoffStrategy {
+  key: string;
+  label: string;
+  spotPrice: number;
+  legs: StrategyLeg[];
+}
+
 interface PayoffSimulatorProps {
   uaSymbol: string;
   spotPrice: number;
@@ -36,6 +43,8 @@ interface PayoffSimulatorProps {
   onChangeUnderlying?: (insCode: string) => void;
   terminalHref?: string;
   onNavigateTerminal?: () => void;
+  externalStrategy?: ExternalPayoffStrategy | null;
+  onClearExternalStrategy?: () => void;
 }
 
 interface ChainContractChoice {
@@ -94,6 +103,8 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
   onChangeUnderlying,
   terminalHref = "/",
   onNavigateTerminal,
+  externalStrategy = null,
+  onClearExternalStrategy,
 }) => {
   const uid = useId().replace(/:/g, "");
   const riskFreeRate = analyticsSettings.riskFreeRatePct / 100;
@@ -259,13 +270,26 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
     contractChoices,
   ]);
 
-  const [legs, setLegs] = useState<StrategyLeg[]>(() => buildDefaultSingleLeg());
-  const [activePreset, setActivePreset] = useState<PresetId | null>("single");
-  const [scenarioSpot, setScenarioSpot] = useState<number>(() => Math.round(spotPrice || 1000));
+  const [legs, setLegs] = useState<StrategyLeg[]>(() =>
+    externalStrategy && externalStrategy.legs.length > 0
+      ? externalStrategy.legs
+      : buildDefaultSingleLeg()
+  );
+  const [activePreset, setActivePreset] = useState<PresetId | null>(() =>
+    externalStrategy && externalStrategy.legs.length > 0 ? null : "single"
+  );
+  const [scenarioSpot, setScenarioSpot] = useState<number>(() =>
+    Math.round(
+      (externalStrategy && externalStrategy.spotPrice > 0
+        ? externalStrategy.spotPrice
+        : spotPrice) || 1000
+    )
+  );
   const [daysElapsed, setDaysElapsed] = useState<number>(0);
   const [ivShiftPct, setIvShiftPct] = useState<number>(0);
   const [hoverPrice, setHoverPrice] = useState<number | null>(null);
   const lastSyncedKeyRef = useRef<string>("");
+  const appliedExternalKeyRef = useRef<string>(externalStrategy?.key || "");
 
   const underlyingOptions = useMemo<TerminalSelectOption[]>(
     () =>
@@ -278,8 +302,28 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
     [underlyings]
   );
 
+  // Preload exact legs & Bid/Ask prices when arriving from Strategy Scanner
+  useEffect(() => {
+    if (!externalStrategy || externalStrategy.legs.length === 0) {
+      appliedExternalKeyRef.current = "";
+      return;
+    }
+    if (appliedExternalKeyRef.current === externalStrategy.key) return;
+    appliedExternalKeyRef.current = externalStrategy.key;
+    // Lock auto-sync until user picks another contract, preset, or underlying
+    lastSyncedKeyRef.current = `ext_${externalStrategy.key}`;
+    setLegs(externalStrategy.legs);
+    setActivePreset(null);
+    if (externalStrategy.spotPrice > 0) {
+      setScenarioSpot(Math.round(externalStrategy.spotPrice));
+    }
+    setDaysElapsed(0);
+    setIvShiftPct(0);
+  }, [externalStrategy]);
+
   // Auto-sync legs whenever active terminal contract or its chain availability resolves
   useEffect(() => {
+    if (externalStrategy && externalStrategy.legs.length > 0) return;
     const hasSelected = Boolean(selectedOptionInsCode && choiceByCode.has(selectedOptionInsCode));
     const hasFallback = !selectedOptionInsCode && choiceByCode.size > 0;
     const syncKey = hasSelected
@@ -300,7 +344,15 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
       setDaysElapsed(0);
       setIvShiftPct(0);
     }
-  }, [buildDefaultSingleLeg, selectedOptionInsCode, choiceByCode, optLive, contractChoices, spotPrice]);
+  }, [
+    externalStrategy,
+    buildDefaultSingleLeg,
+    selectedOptionInsCode,
+    choiceByCode,
+    optLive,
+    contractChoices,
+    spotPrice,
+  ]);
 
   // Keep scenarioSpot anchored if spot jumps sharply across underlying changes
   useEffect(() => {
@@ -325,6 +377,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
   }, [maxDte]);
 
   const applyPreset = (preset: PresetId) => {
+    onClearExternalStrategy?.();
     setActivePreset(preset);
     setDaysElapsed(0);
     setIvShiftPct(0);
@@ -679,6 +732,15 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 </>
               )}
             </div>
+
+            {externalStrategy && (
+              <span
+                data-testid="payoff-external-strategy-badge"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#00D294]/[0.14] text-[#34F5B5] border border-[#00D294]/45 text-[11px] font-medium"
+              >
+                <span>اسکنر: {externalStrategy.label}</span>
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

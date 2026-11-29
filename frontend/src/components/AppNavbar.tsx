@@ -38,6 +38,10 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
       badge: screenerCount && screenerCount > 0 ? screenerCount : undefined,
     },
     {
+      route: "/scanner",
+      label: "اسکنر استراتژی",
+    },
+    {
       route: "/payoff",
       label: "شبیه‌ساز سود و زیان",
       query: activeQuery,

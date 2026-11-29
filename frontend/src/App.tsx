@@ -15,8 +15,9 @@ import { LiveQuotePanel } from "./components/LiveQuotePanel";
 import { MarketHeader } from "./components/MarketHeader";
 import { MarketScreener } from "./components/MarketScreener";
 import { OptionChainTable } from "./components/OptionChainTable";
-import { PayoffSimulator } from "./components/PayoffSimulator";
+import { ExternalPayoffStrategy, PayoffSimulator } from "./components/PayoffSimulator";
 import { QualityDashboard } from "./components/QualityDashboard";
+import { StrategyScanner } from "./components/StrategyScanner";
 import { ChevronDownIcon } from "./components/ui/Icons";
 import { SegmentedControl, SegmentedItem } from "./components/ui/SegmentedControl";
 import { TerminalSelect, TerminalSelectOption } from "./components/ui/TerminalSelect";
@@ -47,6 +48,7 @@ import {
   matchUnderlyingParam,
   RouteQuery,
 } from "./utils/routerUtils";
+import { StrategyOpportunity } from "./utils/strategyScanner";
 
 type Timeframe = "1m" | "5m" | "15m" | "1h" | "1d";
 type TerminalLowerTab = "chain" | "ticks";
@@ -94,7 +96,8 @@ export const App: React.FC = () => {
   const router = useAppRouter();
   const isTerminalRoute = router.route === "/";
   const needsQuoteAndChain = router.route === "/" || router.route === "/payoff";
-  const needsDailyHv = router.route !== "/validation";
+  const needsDailyHv =
+    router.route === "/" || router.route === "/payoff" || router.route === "/screener";
 
   const [marketOverview, setMarketOverview] = useState<MarketOverview | null>(null);
   const [underlyings, setUnderlyings] = useState<UnderlyingAsset[]>([]);
@@ -140,6 +143,8 @@ export const App: React.FC = () => {
   const [analyticsSettings, setAnalyticsSettings] = useState<OptionAnalyticsSettings>(() =>
     loadAnalyticsSettings()
   );
+  const [pendingPayoffStrategy, setPendingPayoffStrategy] =
+    useState<ExternalPayoffStrategy | null>(null);
 
   const handleAnalyticsSettingsChange = useCallback((next: OptionAnalyticsSettings) => {
     setAnalyticsSettings(next);
@@ -446,7 +451,7 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (router.route !== "/screener") return;
+    if (router.route !== "/screener" && router.route !== "/scanner") return;
     const controller = new AbortController();
     void loadScreenerData(controller.signal);
     return () => controller.abort();
@@ -455,12 +460,19 @@ export const App: React.FC = () => {
   // Route-aware Smart Polling (stops chart/tick polling on non-terminal routes)
   const runLiveRefresh = useCallback(
     async (bustServerCache: boolean) => {
-      if (!selectedUa) return;
+      const activeRoute = routeRef.current;
+      if (
+        !selectedUa &&
+        activeRoute !== "/screener" &&
+        activeRoute !== "/scanner" &&
+        activeRoute !== "/validation"
+      ) {
+        return;
+      }
       pollAbortRef.current?.abort();
       const pollController = new AbortController();
       pollAbortRef.current = pollController;
       const { signal } = pollController;
-      const activeRoute = routeRef.current;
       const uaSeq = uaCandleSeqRef.current;
       const optSeq = optCandleSeqRef.current;
 
@@ -474,7 +486,7 @@ export const App: React.FC = () => {
         // Always update lightweight market overview in header
         const moPromise = fetchMarketOverview(signal);
 
-        if (activeRoute === "/screener") {
+        if (activeRoute === "/screener" || activeRoute === "/scanner") {
           const [mo] = await Promise.all([moPromise, loadScreenerData(signal)]);
           if (signal.aborted) return;
           setMarketOverview(mo);
@@ -567,12 +579,20 @@ export const App: React.FC = () => {
 
   // Live polling interval
   useEffect(() => {
-    if (!autoRefresh || !selectedUa) return;
+    if (!autoRefresh) return;
+    if (
+      !selectedUa &&
+      router.route !== "/screener" &&
+      router.route !== "/scanner" &&
+      router.route !== "/validation"
+    ) {
+      return;
+    }
     const id = window.setInterval(() => {
       void runLiveRefresh(false);
     }, refreshIntervalMs);
     return () => window.clearInterval(id);
-  }, [autoRefresh, refreshIntervalMs, selectedUa, runLiveRefresh]);
+  }, [autoRefresh, refreshIntervalMs, selectedUa, router.route, runLiveRefresh]);
 
   const underlyingOptions = useMemo<TerminalSelectOption[]>(
     () =>
@@ -617,6 +637,7 @@ export const App: React.FC = () => {
       pendingUrlUaRef.current = undefined;
       pendingUrlOptRef.current = undefined;
       urlSyncReadyRef.current = true;
+      setPendingPayoffStrategy(null);
       selectedOptionRef.current = { insCode, symbol };
       setSelectedOption({ insCode, symbol });
       setSelectedDate(undefined);
@@ -627,10 +648,44 @@ export const App: React.FC = () => {
     [router]
   );
 
+  const handleSimulateStrategy = useCallback(
+    (opp: StrategyOpportunity) => {
+      const strategyTitles: Record<StrategyOpportunity["strategyType"], string> = {
+        covered_call: "کاور کال",
+        bull_call: "کال اسپرد صعودی",
+        bear_put: "پوت اسپرد نزولی",
+        conversion: "آربیتراژ کانورژن",
+      };
+      pendingUrlUaRef.current = undefined;
+      pendingUrlOptRef.current = undefined;
+      urlSyncReadyRef.current = true;
+      selectedOptionRef.current = {
+        insCode: opp.primaryOptionInsCode,
+        symbol: opp.primaryOptionSymbol,
+      };
+      setSelectedOption({
+        insCode: opp.primaryOptionInsCode,
+        symbol: opp.primaryOptionSymbol,
+      });
+      setSelectedDate(undefined);
+      setSelectedUa(opp.uaInsCode);
+      setPendingPayoffStrategy({
+        key: `${opp.id}_${Date.now()}`,
+        label: `${strategyTitles[opp.strategyType]} (${opp.uaSymbol})`,
+        spotPrice: opp.uaPrice,
+        legs: opp.payoffLegs,
+      });
+      router.navigate("/payoff", { u: opp.uaSymbol, o: opp.primaryOptionSymbol });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [router]
+  );
+
   const handleChangeUnderlying = useCallback((uaInsCode: string) => {
     pendingUrlUaRef.current = undefined;
     pendingUrlOptRef.current = undefined;
     urlSyncReadyRef.current = true;
+    setPendingPayoffStrategy(null);
     selectedOptionRef.current = { insCode: "", symbol: "" };
     setSelectedOption({ insCode: "", symbol: "" });
     setSelectedUa(uaInsCode);
@@ -980,7 +1035,24 @@ export const App: React.FC = () => {
         </main>
       )}
 
-      {/* Route 3: "/payoff" — Full-Page Strategy Payoff Simulator */}
+      {/* Route 3: "/scanner" — Full-Page Executable Strategy Scanner */}
+      {router.route === "/scanner" && (
+        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
+          <section className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden min-w-0 max-w-full">
+            <StrategyScanner
+              fullPage
+              items={screenerItems}
+              loading={screenerLoading}
+              error={screenerError}
+              onRefresh={() => void loadScreenerData()}
+              onSelectContract={handleSelectFromScreener}
+              onSimulateStrategy={handleSimulateStrategy}
+            />
+          </section>
+        </main>
+      )}
+
+      {/* Route 4: "/payoff" — Full-Page Strategy Payoff Simulator */}
       {router.route === "/payoff" && (
         <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
           <section className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden min-w-0 max-w-full">
@@ -1001,6 +1073,8 @@ export const App: React.FC = () => {
               onChangeUnderlying={handleChangeUnderlying}
               terminalHref={terminalHref}
               onNavigateTerminal={() => router.navigate("/", activeQuery)}
+              externalStrategy={pendingPayoffStrategy}
+              onClearExternalStrategy={() => setPendingPayoffStrategy(null)}
             />
           </section>
         </main>

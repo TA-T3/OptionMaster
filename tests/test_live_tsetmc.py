@@ -359,3 +359,9 @@ def test_live_tsetmc_client_and_fastapi_integration(tmp_path: Path) -> None:
         assert item["ua_price"] == 103000.0
         assert item["strike_price"] == 100000.0
         assert item["dte"] == 17
+        if item["option_type"] == "call":
+            assert item["bid_qty"] == 50.0
+            assert item["ask_qty"] == 40.0
+        else:
+            assert item["bid_qty"] == 20.0
+            assert item["ask_qty"] == 30.0
