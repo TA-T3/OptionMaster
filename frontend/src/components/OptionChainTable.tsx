@@ -17,13 +17,17 @@ import {
   resolveOptionPrice,
 } from "../utils/optionAnalytics";
 import { ANALYTICAL_HEADER_TOOLTIPS, HeaderTooltipSpec, MetricTooltip } from "./MetricTooltip";
+import { computeChainInsights } from "../utils/chainInsights";
+import { ChainHeatmap } from "./ChainHeatmap";
+import { ChainInsightsStrip } from "./ChainInsightsStrip";
+import { ChainOiChart } from "./ChainOiChart";
 import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
 import { SearchIcon, SortAscIcon, SortDescIcon, SortNeutralIcon, XIcon } from "./ui/Icons";
 import { SegmentedControl, SegmentedItem } from "./ui/SegmentedControl";
 import { TerminalSwitch } from "./ui/TerminalSwitch";
 
 type MoneynessFilter = "ALL" | MoneynessStatus;
-type ChainViewMode = "board" | "analytics";
+type ChainViewMode = "board" | "analytics" | "heatmap" | "oi";
 type SortDirection = "asc" | "desc";
 type ChainSortKey =
   | "strike"
@@ -77,6 +81,8 @@ const MONEYNESS_ITEMS: Array<SegmentedItem<MoneynessFilter>> = [
 const VIEW_MODE_ITEMS: Array<SegmentedItem<ChainViewMode>> = [
   { value: "board", label: "تابلوخوانی" },
   { value: "analytics", label: "تحلیلی" },
+  { value: "heatmap", label: "نقشه حرارتی" },
+  { value: "oi", label: "موقعیت باز" },
 ];
 
 const MONEYNESS_TITLE: Record<MoneynessStatus, string> = {
@@ -491,9 +497,9 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
     });
   }, [chain, spotPrice, analyticsSettings.priceBasis, riskFreeRate, histVolatility]);
 
-  const filteredAndSorted = useMemo(() => {
+  const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const filtered = enrichedRows.filter(({ row, callMoneyness, putMoneyness }) => {
+    return enrichedRows.filter(({ row, callMoneyness, putMoneyness }) => {
       if (selectedExpiry !== "ALL" && row.end_date !== selectedExpiry) return false;
       if (onlyActive) {
         const hasActivity =
@@ -529,10 +535,12 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
       }
       return true;
     });
+  }, [enrichedRows, selectedExpiry, onlyActive, moneynessFilter, searchQuery]);
 
-    if (!sortState) return filtered;
+  const filteredAndSorted = useMemo(() => {
+    if (!sortState) return filteredRows;
 
-    return [...filtered].sort((a, b) => {
+    return [...filteredRows].sort((a, b) => {
       const va = getSortMetric(a, sortState.key);
       const vb = getSortMetric(b, sortState.key);
       if (va === null && vb === null) return 0;
@@ -540,7 +548,29 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
       if (vb === null) return -1;
       return sortState.dir === "asc" ? va - vb : vb - va;
     });
-  }, [enrichedRows, selectedExpiry, onlyActive, moneynessFilter, searchQuery, sortState]);
+  }, [filteredRows, sortState]);
+
+  const chainInsights = useMemo(() => {
+    return computeChainInsights({
+      entries: enrichedRows.map((item) => ({
+        row: item.row,
+        callIv: item.callAnalytics?.impliedVolatility ?? null,
+        putIv: item.putAnalytics?.impliedVolatility ?? null,
+      })),
+      selectedExpiry,
+      spot: spotPrice,
+      histVolatility,
+    });
+  }, [enrichedRows, selectedExpiry, spotPrice, histVolatility]);
+
+  const oiChartRows = useMemo(() => {
+    if (!chainInsights.targetMaturity) return [];
+    const targetEndDate = chainInsights.targetMaturity.endDate;
+    return filteredRows
+      .filter((item) => item.row.end_date === targetEndDate)
+      .map((item) => item.row)
+      .sort((a, b) => a.strike_price - b.strike_price);
+  }, [filteredRows, chainInsights.targetMaturity]);
 
   const handleToggleSort = (key: ChainSortKey, defaultDir: SortDirection = "desc") => {
     setSortState((prev) => {
@@ -633,7 +663,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
           <button
             type="button"
             onClick={() => setSelectedExpiry("ALL")}
-            className={`px-2.5 md:px-2 min-h-[38px] md:min-h-0 py-1 md:py-0.5 rounded-md border t-num transition-colors cursor-pointer ${
+            className={`px-2.5 md:px-2 min-h-[40px] md:min-h-0 py-1 md:py-0.5 rounded-md border t-num transition-colors cursor-pointer ${
               selectedExpiry === "ALL"
                 ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
                 : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
@@ -646,7 +676,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
               key={endDate}
               type="button"
               onClick={() => setSelectedExpiry(endDate)}
-              className={`px-2.5 md:px-2 min-h-[38px] md:min-h-0 py-1 md:py-0.5 rounded-md border t-num transition-colors cursor-pointer ${
+              className={`px-2.5 md:px-2 min-h-[40px] md:min-h-0 py-1 md:py-0.5 rounded-md border t-num transition-colors cursor-pointer ${
                 selectedExpiry === endDate
                   ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
                   : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
@@ -658,7 +688,28 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
         </div>
       )}
 
-      {/* Option Chain Table (Board View vs Quantitative Analytics View) */}
+      {/* Smart Chain Insights Strip */}
+      <ChainInsightsStrip insights={chainInsights} spotPrice={spotPrice} />
+
+      {/* Option Chain Body (Board | Analytics | Heatmap | OI Distribution) */}
+      {viewMode === "heatmap" ? (
+        <ChainHeatmap
+          rows={filteredRows}
+          spotPrice={spotPrice}
+          selectedOptionInsCode={selectedOptionInsCode}
+          onSelectOption={onSelectOption}
+        />
+      ) : viewMode === "oi" ? (
+        <ChainOiChart
+          rows={oiChartRows}
+          targetMaturity={chainInsights.targetMaturity}
+          maxPainStrike={chainInsights.maxPain.maxPainStrike}
+          nearestSpotStrike={chainInsights.nearestSpotStrike}
+          spotPrice={spotPrice}
+          selectedOptionInsCode={selectedOptionInsCode}
+          onSelectOption={onSelectOption}
+        />
+      ) : (
       <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
         <table className="w-full text-[11px] text-center border-collapse t-num">
           <thead className="sticky top-0 z-10">
@@ -1029,6 +1080,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 };
