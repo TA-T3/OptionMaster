@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "vazirmatn/misc/Farsi-Digits/Vazirmatn-FD-font-face.css";
 import App from "./App";
 import "./index.css";
 

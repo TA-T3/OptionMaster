@@ -208,7 +208,7 @@ export const MetricTooltip: React.FC<MetricTooltipProps> = ({
         onBlur={closeTooltip}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
-        className={`outline-none focus-visible:ring-1 focus-visible:ring-[#3B82F6]/70 rounded-sm ${
+        className={`outline-none focus-visible:ring-1 focus-visible:ring-[#2291F8]/70 rounded-sm ${
           disableClickToggle ? "" : "cursor-help"
         } ${className}`}
       >
@@ -228,7 +228,7 @@ export const MetricTooltip: React.FC<MetricTooltipProps> = ({
               top: `${coords.top}px`,
               left: `${coords.left}px`,
             }}
-            className={`fixed z-[60] max-w-[260px] w-max px-2.5 py-2 rounded-lg bg-[#161C27] border border-[#2B3548] shadow-[0_12px_30px_rgba(0,0,0,0.55)] text-right text-[11px] leading-[1.6] text-[#E6EDF3] transition-opacity duration-150 ${
+            className={`fixed z-[60] max-w-[260px] w-max px-2.5 py-2 rounded-lg bg-[#111726] border border-[#283548] shadow-[0_12px_30px_rgba(0,0,0,0.65)] text-right text-[11px] leading-[1.6] text-[#F8FAFC] transition-opacity duration-150 ${
               coords.ready ? "opacity-100" : "opacity-0"
             }`}
           >
@@ -236,7 +236,7 @@ export const MetricTooltip: React.FC<MetricTooltipProps> = ({
               <span
                 aria-hidden="true"
                 style={{ left: `${coords.arrowLeft}px` }}
-                className={`absolute -translate-x-1/2 w-2 h-2 rotate-45 bg-[#161C27] border-[#2B3548] ${
+                className={`absolute -translate-x-1/2 w-2 h-2 rotate-45 bg-[#111726] border-[#283548] ${
                   coords.placement === "top"
                     ? "-bottom-[5px] border-r border-b"
                     : "-top-[5px] border-l border-t"
@@ -244,7 +244,7 @@ export const MetricTooltip: React.FC<MetricTooltipProps> = ({
               />
             )}
             {title && (
-              <div className="font-semibold text-[#F8FAFC] mb-0.5 border-b border-[#232B39] pb-0.5 text-[11px]">
+              <div className="font-semibold text-[#F8FAFC] mb-0.5 border-b border-[#1E293B] pb-0.5 text-[11px]">
                 {title}
               </div>
             )}
@@ -270,11 +270,11 @@ export const ANALYTICAL_HEADER_TOOLTIPS: Record<
     content: (
       <>
         درصد رشد یا افت لازم در قیمت پایه تا سررسید برای سربه‌سر شدن خرید قرارداد؛ مثلاً{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           +8.5%
         </bdi>{" "}
         یعنی پایه باید{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           8.5%
         </bdi>{" "}
         رشد کند.
@@ -286,11 +286,11 @@ export const ANALYTICAL_HEADER_TOOLTIPS: Record<
     content: (
       <>
         شکاف قیمتی بین بهترین تقاضا و عرضه نسبت به قیمت میانی؛ مثلاً زیر{" "}
-        <bdi dir="ltr" className="text-[#26A69A] font-medium">
+        <bdi dir="ltr" className="text-[#00D294] font-medium">
           2%
         </bdi>{" "}
         نقدشوندگی عالی و بالای{" "}
-        <bdi dir="ltr" className="text-[#EF5350] font-medium">
+        <bdi dir="ltr" className="text-[#FF667F] font-medium">
           5%
         </bdi>{" "}
         هزینه معامله بالاست.
@@ -302,19 +302,19 @@ export const ANALYTICAL_HEADER_TOOLTIPS: Record<
     content: (
       <>
         میزان تغییر درصدی قیمت اختیار به‌ازای{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           1%
         </bdi>{" "}
         نوسان سهم پایه؛ مثلاً{" "}
-        <bdi dir="ltr" className="text-[#3B82F6] font-medium">
+        <bdi dir="ltr" className="text-[#2291F8] font-medium">
           5.0x
         </bdi>{" "}
         یعنی با{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           1%
         </bdi>{" "}
         رشد پایه، آپشن حدود{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           5%
         </bdi>{" "}
         تغییر می‌کند.
@@ -326,11 +326,11 @@ export const ANALYTICAL_HEADER_TOOLTIPS: Record<
     content: (
       <>
         نوسان مورد انتظار بازار مستتر در قیمت فعلی آپشن؛ مثلاً{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           65%
         </bdi>{" "}
         در برابر نوسان تاریخی{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           45%
         </bdi>{" "}
         نشان‌دهنده گرانی نسبی قرارداد است.
@@ -342,19 +342,19 @@ export const ANALYTICAL_HEADER_TOOLTIPS: Record<
     content: (
       <>
         حساسیت قیمت آپشن به{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           1
         </bdi>{" "}
         ریال تغییر سهم پایه؛ مثلاً{" "}
-        <bdi dir="ltr" className="text-[#26A69A] font-medium">
+        <bdi dir="ltr" className="text-[#00D294] font-medium">
           0.60
         </bdi>{" "}
         در Call یعنی با{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           100
         </bdi>{" "}
         ریال رشد پایه، اختیار{" "}
-        <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+        <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
           60
         </bdi>{" "}
         ریال بالا می‌رود.
@@ -366,7 +366,7 @@ export const ANALYTICAL_HEADER_TOOLTIPS: Record<
     content: (
       <>
         فاصله قیمت بازار از ارزش تئوریک بلک‌شولز؛ مقدار منفی (مثلاً{" "}
-        <bdi dir="ltr" className="text-[#26A69A] font-medium">
+        <bdi dir="ltr" className="text-[#00D294] font-medium">
           -8.0%
         </bdi>
         ) یعنی ارزان‌تر از ارزش تئوریک و مثبت یعنی گران‌تر.

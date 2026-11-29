@@ -105,10 +105,10 @@ const MIN_VALUE_CHIPS: Array<{ id: MinValuePreset; label: string; minRials: numb
 ];
 
 function spreadColorClass(status: LiquidityStatus): string {
-  if (status === "tight") return "text-[#26A69A]";
-  if (status === "moderate") return "text-[#D99B26]";
-  if (status === "wide") return "text-[#EF5350]";
-  return "text-[#D99B26]";
+  if (status === "tight") return "text-[#00D294]";
+  if (status === "moderate") return "text-[#F59E0B]";
+  if (status === "wide") return "text-[#FF667F]";
+  return "text-[#F59E0B]";
 }
 
 function getSortMetric(entry: EnrichedScreenerItem, key: ScreenerSortKey): number | null {
@@ -158,8 +158,8 @@ const ScreenerSortBtn: React.FC<SortButtonProps> = ({
       type="button"
       onClick={() => onToggle(sortKey, defaultDir)}
       title={tooltip ? undefined : title}
-      className={`inline-flex items-center justify-center gap-0.5 cursor-pointer select-none transition-colors hover:text-[#E6EDF3] ${
-        active ? "text-[#3B82F6]" : ""
+      className={`inline-flex items-center justify-center gap-0.5 cursor-pointer select-none transition-colors hover:text-[#F8FAFC] ${
+        active ? "text-[#2291F8]" : ""
       }`}
     >
       <span className={tooltip ? "underline decoration-dotted underline-offset-[3px] decoration-current/40" : undefined}>
@@ -333,12 +333,12 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
   const visibleRows = showAllRows ? filteredAndSorted : filteredAndSorted.slice(0, 200);
 
   return (
-    <div className="bg-[#11161F]" data-testid="market-screener-panel">
+    <div className="bg-[#0E1422]" data-testid="market-screener-panel">
       {/* Row 1 Filters: Search, Type, Moneyness, Settings & Refresh */}
-      <div className="px-3 py-2.5 border-b border-[#232B39] flex flex-wrap items-center justify-between gap-2.5">
+      <div className="px-3 py-2.5 border-b border-[#1E293B]/85 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex items-center">
-            <SearchIcon className="w-3.5 h-3.5 text-[#8B949E] absolute right-2.5 pointer-events-none" />
+            <SearchIcon className="w-3.5 h-3.5 text-[#90A1B9] absolute right-2.5 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
@@ -346,14 +346,14 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
               placeholder="جستجوی نماد اختیار یا پایه..."
               aria-label="جستجو در دیده‌بان کل بازار"
               data-testid="screener-search-input"
-              className="h-10 md:h-7 pr-8 pl-6 bg-[#0B0E14] border border-[#232B39] focus:border-[#3B82F6] rounded text-[11.5px] text-[#E6EDF3] placeholder-[#636E7B] w-48 focus:outline-none"
+              className="h-10 md:h-7 pr-8 pl-6 bg-[#080C17] border border-[#1E293B] focus:border-[#2291F8] rounded-md text-[11.5px] text-[#F8FAFC] placeholder-[#64748B] w-48 focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 aria-label="پاک کردن جستجو"
                 onClick={() => setSearchQuery("")}
-                className="absolute left-2 p-1 text-[#8B949E] hover:text-[#E6EDF3] cursor-pointer"
+                className="absolute left-2 p-1 text-[#90A1B9] hover:text-[#F8FAFC] cursor-pointer"
               >
                 <XIcon className="w-3 h-3" />
               </button>
@@ -376,8 +376,8 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="text-[#8B949E] t-num" data-testid="screener-count-label">
-            نمایش <strong className="text-[#E6EDF3]">{filteredAndSorted.length}</strong> از{" "}
+          <span className="text-[#90A1B9] t-num" data-testid="screener-count-label">
+            نمایش <strong className="text-[#F8FAFC]">{filteredAndSorted.length}</strong> از{" "}
             {items.length} قرارداد
           </span>
 
@@ -393,18 +393,18 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
             onClick={onRefresh}
             disabled={loading}
             title="بروزرسانی لیست کل بازار"
-            className="min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#0B0E14] border border-[#232B39] hover:border-[#3B82F6]/60 rounded text-[11px] text-[#E6EDF3] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+            className="min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#080C17] border border-[#1E293B] hover:border-[#2291F8]/60 rounded-md text-[11px] text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60 transition-colors"
           >
-            <RefreshIcon className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#3B82F6]" : ""}`} />
+            <RefreshIcon className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#2291F8]" : ""}`} />
             <span>بروزرسانی</span>
           </button>
         </div>
       </div>
 
       {/* Row 2 Filters: DTE Range + Min Trade Value + Liquidity Switch */}
-      <div className="px-3 py-2 border-b border-[#232B39] bg-[#0E131B] flex flex-wrap items-center justify-between gap-2.5 text-[11px]">
+      <div className="px-3 py-2 border-b border-[#1E293B]/85 bg-[#080C17] flex flex-wrap items-center justify-between gap-2.5 text-[11px]">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[#8B949E] ml-1">روز تا سررسید (DTE):</span>
+          <span className="text-[#90A1B9] ml-1">روز تا سررسید (DTE):</span>
           {DTE_CHIPS.map((chip) => (
             <button
               key={chip.id}
@@ -413,16 +413,16 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                 setDteMinStr(chip.min);
                 setDteMaxStr(chip.max);
               }}
-              className={`px-2.5 md:px-2 min-h-[40px] md:min-h-0 md:h-6 rounded border t-num transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 md:px-2 min-h-[40px] md:min-h-0 md:h-6 rounded-md border t-num transition-colors cursor-pointer whitespace-nowrap ${
                 activeDtePreset === chip.id
-                  ? "bg-[#3B82F6] text-white border-[#3B82F6]"
-                  : "bg-[#11161F] text-[#8B949E] border-[#232B39] hover:text-[#E6EDF3]"
+                  ? "bg-[#2291F8] text-white border-[#2291F8]"
+                  : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC]"
               }`}
             >
               {chip.label}
             </button>
           ))}
-          <div className="inline-flex items-center gap-1 mr-1 text-[#8B949E]">
+          <div className="inline-flex items-center gap-1 mr-1 text-[#90A1B9]">
             <span>از</span>
             <input
               type="number"
@@ -432,7 +432,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
               onChange={(e) => setDteMinStr(e.target.value)}
               placeholder="0"
               aria-label="حداقل روز تا سررسید"
-              className="w-12 h-10 md:h-6 px-1.5 bg-[#0B0E14] border border-[#232B39] focus:border-[#3B82F6] rounded text-center text-[#E6EDF3] t-num focus:outline-none"
+              className="w-12 h-10 md:h-6 px-1.5 bg-[#040710] border border-[#1E293B] focus:border-[#2291F8] rounded-md text-center text-[#F8FAFC] t-num focus:outline-none"
               dir="ltr"
             />
             <span>تا</span>
@@ -444,7 +444,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
               onChange={(e) => setDteMaxStr(e.target.value)}
               placeholder="∞"
               aria-label="حداکثر روز تا سررسید"
-              className="w-12 h-10 md:h-6 px-1.5 bg-[#0B0E14] border border-[#232B39] focus:border-[#3B82F6] rounded text-center text-[#E6EDF3] t-num focus:outline-none"
+              className="w-12 h-10 md:h-6 px-1.5 bg-[#040710] border border-[#1E293B] focus:border-[#2291F8] rounded-md text-center text-[#F8FAFC] t-num focus:outline-none"
               dir="ltr"
             />
           </div>
@@ -452,16 +452,16 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[#8B949E] ml-1">حداقل ارزش:</span>
+            <span className="text-[#90A1B9] ml-1">حداقل ارزش:</span>
             {MIN_VALUE_CHIPS.map((chip) => (
               <button
                 key={chip.id}
                 type="button"
                 onClick={() => setMinValuePreset(chip.id)}
-                className={`px-2.5 md:px-2 min-h-[40px] md:min-h-0 md:h-6 rounded border t-num transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 md:px-2 min-h-[40px] md:min-h-0 md:h-6 rounded-md border t-num transition-colors cursor-pointer whitespace-nowrap ${
                   minValuePreset === chip.id
-                    ? "bg-[#3B82F6] text-white border-[#3B82F6]"
-                    : "bg-[#11161F] text-[#8B949E] border-[#232B39] hover:text-[#E6EDF3]"
+                    ? "bg-[#2291F8] text-white border-[#2291F8]"
+                    : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC]"
                 }`}
               >
                 {chip.label}
@@ -484,13 +484,13 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
         }`}
       >
         {error && (
-          <div className="px-3 py-2 bg-[#EF5350]/10 border-b border-[#EF5350]/30 text-[11.5px] text-[#EF5350]">
+          <div className="px-3 py-2 bg-[#FF667F]/10 border-b border-[#FF667F]/30 text-[11.5px] text-[#FF667F]">
             خطا در دریافت داده‌های دیده‌بان: {error}
           </div>
         )}
         <table className="w-full text-[11px] text-center border-collapse t-num">
           <thead className="sticky top-0 z-10">
-            <tr className="bg-[#161C27] text-[#8B949E] border-b border-[#232B39] whitespace-nowrap">
+            <tr className="bg-[#141C2E] text-[#90A1B9] border-b border-[#1E293B] whitespace-nowrap">
               <th className="py-2 px-2 font-semibold text-right">نماد اختیار</th>
               <th className="py-2 px-1.5 font-medium">پایه</th>
               <th className="py-2 px-1 font-medium">نوع</th>
@@ -583,16 +583,16 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
           <tbody>
             {loading && items.length === 0 ? (
               <tr>
-                <td colSpan={15} className="py-10 text-[#B6C2CF]">
+                <td colSpan={15} className="py-10 text-[#CBD5E1]">
                   <span className="inline-flex items-center gap-2">
-                    <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[#3B82F6] border-t-transparent animate-spin" />
+                    <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[#2291F8] border-t-transparent animate-spin" />
                     <span>در حال دریافت قراردادهای کل بازار...</span>
                   </span>
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={15} className="py-10 text-[#636E7B]">
+                <td colSpan={15} className="py-10 text-[#64748B]">
                   قراردادی با فیلترهای انتخاب‌شده یافت نشد
                 </td>
               </tr>
@@ -615,23 +615,23 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                   analytics.liquidityStatus === "no_ask" ||
                   analytics.liquidityStatus === "no_bid"
                     ? spreadColorClass(analytics.liquidityStatus)
-                    : "text-[#636E7B]";
+                    : "text-[#64748B]";
 
                 const deltaClr =
                   analytics.delta === null
-                    ? "text-[#636E7B]"
+                    ? "text-[#64748B]"
                     : analytics.delta >= 0
-                    ? "text-[#26A69A]"
-                    : "text-[#EF5350]";
+                    ? "text-[#00D294]"
+                    : "text-[#FF667F]";
 
                 const bsClr =
                   analytics.bsDiffPct === null
-                    ? "text-[#636E7B]"
+                    ? "text-[#64748B]"
                     : analytics.bsDiffPct < -0.05
-                    ? "text-[#26A69A]"
+                    ? "text-[#00D294]"
                     : analytics.bsDiffPct > 0.05
-                    ? "text-[#EF5350]"
-                    : "text-[#E6EDF3]";
+                    ? "text-[#FF667F]"
+                    : "text-[#F8FAFC]";
 
                 const contractHref = buildAppUrl("/", {
                   u: item.ua_symbol,
@@ -645,8 +645,8 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                       onSelectContract(item.ua_ins_code, item.ua_symbol, item.ins_code, item.symbol)
                     }
                     title={`کلیک برای بارگذاری ${item.symbol} (${item.ua_symbol}) در ترمینال (یا Ctrl+Click روی نماد برای تب جدید)`}
-                    className={`border-b border-[#1B222F] hover:bg-[#1A2230] transition-colors whitespace-nowrap cursor-pointer ${
-                      isSelected ? "bg-[#3B82F6]/15" : ""
+                    className={`border-b border-[#1E293B]/60 hover:bg-[#141C2E]/75 transition-colors whitespace-nowrap cursor-pointer ${
+                      isSelected ? "bg-[#2291F8]/15" : ""
                     }`}
                   >
                     <td className="py-1.5 px-2 text-right">
@@ -664,12 +664,12 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                             );
                           }
                         }}
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-semibold transition-opacity hover:opacity-90 ${
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-semibold transition-opacity hover:opacity-90 ${
                           isSelected
-                            ? "bg-[#3B82F6] text-white"
+                            ? "bg-[#2291F8] text-white"
                             : isCall
-                            ? "bg-[#26A69A]/15 text-[#26A69A]"
-                            : "bg-[#EF5350]/15 text-[#EF5350]"
+                            ? "bg-[#00D294]/15 text-[#00D294]"
+                            : "bg-[#FF667F]/15 text-[#FF667F]"
                         }`}
                       >
                         <span>{item.symbol}</span>
@@ -682,13 +682,13 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                         )}
                       </a>
                     </td>
-                    <td className="py-1.5 px-1.5 text-[#E6EDF3] font-medium">{item.ua_symbol}</td>
+                    <td className="py-1.5 px-1.5 text-[#F8FAFC] font-medium">{item.ua_symbol}</td>
                     <td className="py-1.5 px-1">
                       <span
-                        className={`px-1.5 py-0.5 text-[10px] rounded border ${
+                        className={`px-1.5 py-0.5 text-[10px] rounded-md border ${
                           isCall
-                            ? "bg-[#26A69A]/10 text-[#26A69A] border-[#26A69A]/30"
-                            : "bg-[#EF5350]/10 text-[#EF5350] border-[#EF5350]/30"
+                            ? "bg-[#00D294]/10 text-[#00D294] border-[#00D294]/30"
+                            : "bg-[#FF667F]/10 text-[#FF667F] border-[#FF667F]/30"
                         }`}
                       >
                         {isCall ? "خرید" : "فروش"}
@@ -697,12 +697,12 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                     <td className="py-1.5 px-1">
                       {moneyness ? (
                         <span
-                          className={`px-1 py-0.5 text-[10px] rounded border font-medium ${
+                          className={`px-1 py-0.5 text-[10px] rounded-md border font-medium ${
                             moneyness === "ITM"
-                              ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35"
+                              ? "bg-[#00D294]/15 text-[#00D294] border-[#00D294]/35"
                               : moneyness === "ATM"
-                              ? "bg-[#D99B26]/15 text-[#D99B26] border-[#D99B26]/40"
-                              : "bg-[#1C2331] text-[#9DA7B3] border-[#2B3548]"
+                              ? "bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40"
+                              : "bg-[#141C2E] text-[#90A1B9] border-[#283548]"
                           }`}
                         >
                           {moneyness}
@@ -712,34 +712,34 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                       )}
                     </td>
                     <td className="py-1.5 px-1.5">
-                      <bdi dir="ltr" className="text-[#E6EDF3]">
+                      <bdi dir="ltr" className="text-[#F8FAFC]">
                         {formatInt(item.strike_price)}
                       </bdi>
-                      <span className="text-[#636E7B] mx-1">/</span>
-                      <bdi dir="ltr" className="text-[#8B949E]">
+                      <span className="text-[#64748B] mx-1">/</span>
+                      <bdi dir="ltr" className="text-[#90A1B9]">
                         {formatInt(item.ua_price)}
                       </bdi>
                     </td>
-                    <td className="py-1.5 px-1.5 text-[#8B949E]">
+                    <td className="py-1.5 px-1.5 text-[#90A1B9]">
                       <bdi dir="ltr">{formatJalaliDate(item.end_date)}</bdi>{" "}
-                      <bdi dir="rtl" className="text-[#636E7B]">
+                      <bdi dir="rtl" className="text-[#64748B]">
                         ({item.dte} روز)
                       </bdi>
                     </td>
-                    <td className="py-1.5 px-1.5 font-medium text-[#E6EDF3]">
+                    <td className="py-1.5 px-1.5 font-medium text-[#F8FAFC]">
                       {price > 0 ? formatInt(price) : "—"}
                     </td>
-                    <td className="py-1.5 px-1.5 text-[#3B82F6]">
+                    <td className="py-1.5 px-1.5 text-[#2291F8]">
                       {item.value > 0 ? (
                         <span className="inline-flex items-center gap-1">
                           <bdi dir="ltr">{valFmt.num}</bdi>
-                          <span className="text-[10px] text-[#8B949E]">{valFmt.unit}</span>
+                          <span className="text-[10px] text-[#90A1B9]">{valFmt.unit}</span>
                         </span>
                       ) : (
-                        <span className="text-[#636E7B]">0</span>
+                        <span className="text-[#64748B]">0</span>
                       )}
                     </td>
-                    <td className="py-1.5 px-1.5 text-[#D99B26]">{formatInt(item.open_interest)}</td>
+                    <td className="py-1.5 px-1.5 text-[#F59E0B]">{formatInt(item.open_interest)}</td>
                     <td
                       className="py-1.5 px-1.5"
                       title={
@@ -753,7 +753,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                           {formatSignedPct(analytics.breakEvenPct, 1)}
                         </bdi>
                       ) : (
-                        <span className="text-[#636E7B]">—</span>
+                        <span className="text-[#64748B]">—</span>
                       )}
                     </td>
                     <td className="py-1.5 px-1.5">
@@ -763,20 +763,20 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                     </td>
                     <td className="py-1.5 px-1.5">
                       {analytics.effectiveLeverage !== null ? (
-                        <bdi dir="ltr" className="text-[#3B82F6] font-semibold">
+                        <bdi dir="ltr" className="text-[#2291F8] font-semibold">
                           {analytics.effectiveLeverage.toFixed(1)}x
                         </bdi>
                       ) : (
-                        <span className="text-[#636E7B]">—</span>
+                        <span className="text-[#64748B]">—</span>
                       )}
                     </td>
                     <td className="py-1.5 px-1.5">
                       {analytics.impliedVolatility !== null ? (
-                        <bdi dir="ltr" className="text-[#E6EDF3]">
+                        <bdi dir="ltr" className="text-[#F8FAFC]">
                           {Math.round(analytics.impliedVolatility * 100)}%
                         </bdi>
                       ) : (
-                        <span className="text-[#636E7B]">—</span>
+                        <span className="text-[#64748B]">—</span>
                       )}
                     </td>
                     <td className="py-1.5 px-1.5">
@@ -785,7 +785,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                           {analytics.delta.toFixed(2)}
                         </bdi>
                       ) : (
-                        <span className="text-[#636E7B]">—</span>
+                        <span className="text-[#64748B]">—</span>
                       )}
                     </td>
                     <td
@@ -808,11 +808,11 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
         </table>
 
         {!showAllRows && filteredAndSorted.length > 200 && (
-          <div className="p-2.5 border-t border-[#232B39] bg-[#0E131B] text-center">
+          <div className="p-2.5 border-t border-[#1E293B] bg-[#080C17] text-center">
             <button
               type="button"
               onClick={() => setShowAllRows(true)}
-              className="px-3 py-1.5 rounded bg-[#161C27] border border-[#2B3548] hover:border-[#3B82F6] text-[11.5px] text-[#E6EDF3] cursor-pointer"
+              className="px-3 py-1.5 rounded-md bg-[#141C2E] border border-[#283548] hover:border-[#2291F8] text-[11.5px] text-[#F8FAFC] cursor-pointer transition-colors"
             >
               نمایش همه {filteredAndSorted.length} قرارداد (اکنون ۲۰۰ مورد اول نمایش داده می‌شود)
             </button>

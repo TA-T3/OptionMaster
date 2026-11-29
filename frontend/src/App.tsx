@@ -688,7 +688,7 @@ export const App: React.FC = () => {
   const terminalHref = buildAppUrl("/", activeQuery);
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-[#E6EDF3] flex flex-col min-w-0 max-w-full">
+    <div className="min-h-screen bg-[#040710] text-[#F8FAFC] flex flex-col min-w-0 max-w-full">
       <MarketHeader
         overview={marketOverview}
         autoRefresh={autoRefresh}
@@ -710,11 +710,11 @@ export const App: React.FC = () => {
       {router.route === "/" && (
         <>
           {/* Compact Command Strip */}
-          <div className="bg-[#0E131B] border-b border-[#232B39] px-3 py-1.5">
+          <div className="bg-[#080C17] border-b border-[#1E293B]/85 px-3 py-1.5">
             <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
               <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
                 <div className="flex items-center gap-1.5 flex-1 md:flex-initial min-w-[190px]">
-                  <span className="text-[#8B949E] text-[11px] whitespace-nowrap">
+                  <span className="text-[#90A1B9] text-[11px] whitespace-nowrap">
                     دارایی پایه ({underlyings.length}):
                   </span>
                   <TerminalSelect
@@ -740,11 +740,11 @@ export const App: React.FC = () => {
                   type="button"
                   onClick={() => setMobileFiltersOpen((v) => !v)}
                   aria-expanded={mobileFiltersOpen}
-                  className="md:hidden h-10 px-2.5 bg-[#161C27] border border-[#232B39] rounded text-[11.5px] text-[#E6EDF3] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="md:hidden h-10 px-2.5 bg-[#141C2E] border border-[#1E293B] rounded-md text-[11.5px] text-[#F8FAFC] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   <span>فیلترها</span>
                   <ChevronDownIcon
-                    className={`w-3.5 h-3.5 text-[#8B949E] transition-transform ${
+                    className={`w-3.5 h-3.5 text-[#90A1B9] transition-transform ${
                       mobileFiltersOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -756,7 +756,7 @@ export const App: React.FC = () => {
                   } md:flex flex-wrap items-center gap-2.5 w-full md:w-auto pt-1 md:pt-0`}
                 >
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[#8B949E] text-[11px] whitespace-nowrap">
+                    <span className="text-[#90A1B9] text-[11px] whitespace-nowrap">
                       تاریخ نمودار و معاملات:
                     </span>
                     <TerminalSelect
@@ -780,11 +780,11 @@ export const App: React.FC = () => {
               <div
                 className={`${
                   mobileFiltersOpen ? "flex" : "hidden"
-                } md:flex flex-wrap items-center gap-2 text-[11px] text-[#8B949E] whitespace-nowrap`}
+                } md:flex flex-wrap items-center gap-2 text-[11px] text-[#90A1B9] whitespace-nowrap`}
               >
                 {sessionsDiffer && (
                   <span
-                    className="px-2 py-0.5 rounded bg-[#D99B26]/10 text-[#D99B26] border border-[#D99B26]/30 text-[10.5px]"
+                    className="px-2 py-0.5 rounded-md bg-[#F59E0B]/10 text-[#F59E0B] border border-[#F59E0B]/30 text-[10.5px]"
                     title="در حالت پیش‌فرض، هر نماد آخرین جلسه دارای معامله خود را نمایش می‌دهد"
                   >
                     آخرین جلسه پایه و اختیار متفاوت است
@@ -792,14 +792,14 @@ export const App: React.FC = () => {
                 )}
                 <span>
                   پایه فعال:{" "}
-                  <strong className="text-[#3B82F6] font-semibold">
+                  <strong className="text-[#2291F8] font-semibold">
                     {activeUaSymbol || "—"}
                   </strong>
                 </span>
-                <span className="text-[#232B39]">|</span>
+                <span className="text-[#1E293B]">|</span>
                 <span>
                   قرارداد انتخابی:{" "}
-                  <strong className="text-[#26A69A] font-semibold">
+                  <strong className="text-[#00D294] font-semibold">
                     {selectedOption.symbol || "—"}
                   </strong>
                 </span>
@@ -857,8 +857,8 @@ export const App: React.FC = () => {
             </div>
 
             {/* Symbol-Bound 2-Tab Lower Workspace */}
-            <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
-              <div className="px-3 py-2 border-b border-[#232B39] bg-[#141A24] flex flex-wrap items-center justify-between gap-2">
+            <section className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden">
+              <div className="px-3 py-2 border-b border-[#1E293B]/85 bg-[#141C2E] flex flex-wrap items-center justify-between gap-2">
                 <SegmentedControl
                   value={activeLowerTab}
                   items={terminalTabItems}
@@ -866,7 +866,7 @@ export const App: React.FC = () => {
                   size="md"
                   ariaLabel="بخش‌های وابسته به نماد فعال"
                 />
-                <span className="text-[11px] text-[#B6C2CF] t-num">
+                <span className="text-[11px] text-[#90A1B9] t-num">
                   {activeLowerTab === "ticks" && ticksEffectiveDate
                     ? `جلسه معاملاتی ${formatJalaliDate(ticksEffectiveDate)} • ${displayedTicks.length} معامله اخیر`
                     : `برای تغییر نمودار و ریزمعاملات روی نماد اختیار کلیک کنید`}
@@ -889,26 +889,26 @@ export const App: React.FC = () => {
               {activeLowerTab === "ticks" && (
                 <div className="relative overflow-x-auto max-h-[460px] overflow-y-auto">
                   {ticksLoading && (
-                    <div className="px-3 py-1.5 bg-[#0E131B] border-b border-[#232B39] text-[11px] text-[#B6C2CF] flex items-center gap-2">
-                      <span className="inline-block w-3 h-3 rounded-full border-2 border-[#3B82F6] border-t-transparent animate-spin" />
+                    <div className="px-3 py-1.5 bg-[#080C17] border-b border-[#1E293B] text-[11px] text-[#90A1B9] flex items-center gap-2">
+                      <span className="inline-block w-3 h-3 rounded-full border-2 border-[#2291F8] border-t-transparent animate-spin" />
                       <span>در حال بروزرسانی ریزمعاملات...</span>
                     </div>
                   )}
                   <table className="w-full text-[11.5px] text-center border-collapse t-num">
-                    <thead className="sticky top-0 z-10 bg-[#161C27]">
-                      <tr className="text-[#8B949E] border-b border-[#232B39] whitespace-nowrap">
+                    <thead className="sticky top-0 z-10 bg-[#141C2E]">
+                      <tr className="text-[#90A1B9] border-b border-[#1E293B] whitespace-nowrap">
                         <th className="py-2 px-3 font-medium">شماره معامله</th>
                         <th className="py-2 px-3 font-medium">ساعت معامله</th>
                         <th className="py-2 px-3 font-medium">قیمت اختیار</th>
                         <th className="py-2 px-3 font-medium">حجم</th>
-                        <th className="py-2 px-3 font-medium text-[#3B82F6]">قیمت همزمان پایه</th>
+                        <th className="py-2 px-3 font-medium text-[#2291F8]">قیمت همزمان پایه</th>
                         <th className="py-2 px-3 font-medium">وضعیت</th>
                       </tr>
                     </thead>
                     <tbody>
                       {displayedTicks.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="py-8 text-[#8B949E]">
+                          <td colSpan={6} className="py-8 text-[#90A1B9]">
                             معامله‌ای برای این قرارداد در جلسه انتخاب‌شده ثبت نشده است
                           </td>
                         </tr>
@@ -916,28 +916,28 @@ export const App: React.FC = () => {
                         displayedTicks.map((t) => (
                           <tr
                             key={`${t.d_even}_${t.n_tran}`}
-                            className="border-b border-[#1B222F] hover:bg-[#1A2230] whitespace-nowrap"
+                            className="border-b border-[#1E293B]/60 hover:bg-[#141C2E]/75 whitespace-nowrap"
                           >
-                            <td className="py-1.5 px-3 text-[#8B949E]">{t.n_tran}</td>
-                            <td className="py-1.5 px-3 text-[#E6EDF3]" dir="ltr">
+                            <td className="py-1.5 px-3 text-[#90A1B9]">{t.n_tran}</td>
+                            <td className="py-1.5 px-3 text-[#F8FAFC]" dir="ltr">
                               {formatTimeFromIso(t.ts_tehran)}
                             </td>
-                            <td className="py-1.5 px-3 text-[#26A69A] font-semibold">
+                            <td className="py-1.5 px-3 text-[#00D294] font-semibold">
                               {formatInt(t.price)}
                             </td>
-                            <td className="py-1.5 px-3 text-[#E6EDF3]">{formatInt(t.volume)}</td>
-                            <td className="py-1.5 px-3 text-[#3B82F6] font-semibold">
+                            <td className="py-1.5 px-3 text-[#F8FAFC]">{formatInt(t.volume)}</td>
+                            <td className="py-1.5 px-3 text-[#2291F8] font-semibold">
                               {t.underlying_price !== null ? formatInt(t.underlying_price) : "—"}
                             </td>
                             <td className="py-1.5 px-3">
                               {t.moneyness_status ? (
                                 <span
-                                  className={`px-1.5 py-0.5 text-[10px] rounded border font-medium ${
+                                  className={`px-1.5 py-0.5 text-[10px] rounded-md border font-medium ${
                                     t.moneyness_status === "ITM"
-                                      ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35"
+                                      ? "bg-[#00D294]/15 text-[#00D294] border-[#00D294]/35"
                                       : t.moneyness_status === "ATM"
-                                      ? "bg-[#D99B26]/15 text-[#D99B26] border-[#D99B26]/40"
-                                      : "bg-[#1C2331] text-[#9DA7B3] border-[#2B3548]"
+                                      ? "bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40"
+                                      : "bg-[#141C2E] text-[#90A1B9] border-[#283548]"
                                   }`}
                                 >
                                   {t.moneyness_status}
@@ -961,7 +961,7 @@ export const App: React.FC = () => {
       {/* Route 2: "/screener" — Full-Page Market Screener */}
       {router.route === "/screener" && (
         <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
-          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden min-w-0 max-w-full">
+          <section className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden min-w-0 max-w-full">
             <MarketScreener
               fullPage
               items={screenerItems}
@@ -983,7 +983,7 @@ export const App: React.FC = () => {
       {/* Route 3: "/payoff" — Full-Page Strategy Payoff Simulator */}
       {router.route === "/payoff" && (
         <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
-          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden min-w-0 max-w-full">
+          <section className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden min-w-0 max-w-full">
             <PayoffSimulator
               fullPage
               uaSymbol={activeUaSymbol}
@@ -1009,7 +1009,7 @@ export const App: React.FC = () => {
       {/* Route 4: "/validation" — Full-Page Data Quality & Reconciliation */}
       {router.route === "/validation" && (
         <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
-          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden min-w-0 max-w-full">
+          <section className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden min-w-0 max-w-full">
             <QualityDashboard
               fullPage
               report={qualityReport}

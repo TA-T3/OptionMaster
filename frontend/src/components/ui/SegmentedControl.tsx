@@ -28,17 +28,17 @@ export function SegmentedControl<T extends string>({
       : "px-3 min-h-[40px] md:min-h-0 md:h-7 text-[12px]";
 
   const badgeToneClass = (tone: SegmentedItem<T>["badgeTone"]) => {
-    if (tone === "bull") return "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/30";
-    if (tone === "bear") return "bg-[#EF5350]/15 text-[#EF5350] border-[#EF5350]/30";
-    if (tone === "warn") return "bg-[#D99B26]/15 text-[#D99B26] border-[#D99B26]/30";
-    return "bg-[#161C27] text-[#8B949E] border-[#232B39]";
+    if (tone === "bull") return "bg-[#00D294]/15 text-[#00D294] border-[#00D294]/30";
+    if (tone === "bear") return "bg-[#FF667F]/15 text-[#FF667F] border-[#FF667F]/30";
+    if (tone === "warn") return "bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30";
+    return "bg-[#141C2E] text-[#90A1B9] border-[#1E293B]";
   };
 
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex max-w-full overflow-x-auto flex-nowrap items-center bg-[#0B0E14] border border-[#232B39] rounded p-0.5 gap-0.5"
+      className="inline-flex max-w-full overflow-x-auto flex-nowrap items-center bg-[#080C17] border border-[#1E293B]/85 rounded-md p-0.5 gap-0.5"
     >
       {items.map((item) => {
         const active = item.value === value;
@@ -49,18 +49,18 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(item.value)}
-            className={`${padClass} shrink-0 rounded-[3px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+            className={`${padClass} shrink-0 rounded-md font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8] ${
               active
-                ? "bg-[#3B82F6] text-white"
-                : "text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#161C27]"
+                ? "bg-[#2291F8] text-white"
+                : "text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
             }`}
           >
             <span>{item.label}</span>
             {item.badge !== undefined && (
               <span
-                className={`px-1.5 py-0 text-[10px] rounded border t-num ${
+                className={`px-1.5 py-0 text-[10px] rounded-md border t-num ${
                   active
-                    ? "bg-[#0B0E14]/55 text-[#F8FAFC] border-[#0B0E14]/75 font-semibold"
+                    ? "bg-[#040710]/55 text-[#F8FAFC] border-[#040710]/75 font-semibold"
                     : badgeToneClass(item.badgeTone)
                 }`}
               >

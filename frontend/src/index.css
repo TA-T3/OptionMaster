@@ -3,25 +3,32 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #0b0e14;
-  --bg-surface: #11161f;
-  --bg-elevated: #161c27;
-  --border-hairline: #232b39;
-  --text-primary: #e6edf3;
-  --text-secondary: #8b949e;
-  --text-muted: #636e7b;
-  --bull: #26a69a;
-  --bear: #ef5350;
-  --accent: #3b82f6;
-  --warn: #d99b26;
+  --bg-canvas: #040710;
+  --bg-surface: #0e1422;
+  --bg-elevated: #111726;
+  --bg-recessed: #080c17;
+  --bg-subtle: #141c2e;
+  --border-hairline: #1e293b;
+  --border-hover: #283548;
+  --text-primary: #f8fafc;
+  --text-secondary: #90a1b9;
+  --text-muted: #64748b;
+  --bull: #00d294;
+  --bear: #ff667f;
+  --accent: #2291f8;
+  --indigo: #625fff;
+  --warn: #f59e0b;
   color-scheme: dark;
 }
 
+html,
 body {
-  font-family: "Vazirmatn", Tahoma, system-ui, -apple-system, sans-serif;
+  font-family: "Vazirmatn FD", "Vazirmatn", Tahoma, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-feature-settings: "tnum" 1, "lnum" 1;
+  font-feature-settings: "tnum" 1;
 }
 
 .t-num,
@@ -29,14 +36,15 @@ table,
 th,
 td,
 .tabular-nums {
-  font-variant-numeric: tabular-nums lining-nums;
-  font-feature-settings: "tnum" 1, "lnum" 1;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
-/* Slim dark terminal scrollbars */
+/* Slim dark OLED-Slate terminal scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2b3548 #0b0e14;
+  scrollbar-color: #283548 #040710;
 }
 
 *::-webkit-scrollbar {
@@ -45,16 +53,16 @@ td,
 }
 
 *::-webkit-scrollbar-track {
-  background: #0b0e14;
+  background: #040710;
 }
 
 *::-webkit-scrollbar-thumb {
-  background: #2b3548;
+  background: #283548;
   border-radius: 3px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: #3d4b63;
+  background: #334155;
 }
 
 @media (prefers-reduced-motion: reduce) {

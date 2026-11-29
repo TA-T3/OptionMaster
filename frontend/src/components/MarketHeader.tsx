@@ -49,11 +49,11 @@ interface IndexItemProps {
 const IndexInlineItem: React.FC<IndexItemProps> = ({ label, value, changePct }) => {
   const isUp = changePct > 0;
   const isDown = changePct < 0;
-  const pctColor = isUp ? "text-[#26A69A]" : isDown ? "text-[#EF5350]" : "text-[#8B949E]";
+  const pctColor = isUp ? "text-[#00D294]" : isDown ? "text-[#FF667F]" : "text-[#90A1B9]";
   return (
-    <div className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-[#0B0E14] border border-[#232B39] rounded px-2 py-0.5">
-      <span className="text-[10.5px] text-[#8B949E]">{label}</span>
-      <span className="text-[11.5px] font-semibold text-[#E6EDF3] t-num" dir="ltr">
+    <div className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-[#040710] border border-[#1E293B] rounded-md px-2 py-0.5">
+      <span className="text-[10.5px] text-[#90A1B9]">{label}</span>
+      <span className="text-[11.5px] font-semibold text-[#F8FAFC] t-num" dir="ltr">
         {value.toLocaleString("en-US", { maximumFractionDigits: 2 })}
       </span>
       <span className={`text-[10.5px] font-medium t-num ${pctColor}`} dir="ltr">
@@ -93,7 +93,7 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
   const homeHref = buildAppUrl("/", activeQuery);
 
   return (
-    <header className="bg-[#11161F] border-b border-[#232B39]">
+    <header className="bg-[#0E1422] border-b border-[#1E293B]/85">
       {/* Row 1: Brand + 4-Route Navbar + Live Polling Controls */}
       <div className="max-w-[1680px] mx-auto px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
@@ -109,11 +109,11 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
           >
             <span
               className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                isLive ? "bg-[#26A69A]" : "bg-[#D99B26]"
+                isLive ? "bg-[#00D294]" : "bg-[#F59E0B]"
               }`}
               title={isLive ? "متصل به بورس تهران" : "حالت آفلاین"}
             />
-            <h1 className="text-[13px] font-bold text-[#E6EDF3] whitespace-nowrap">
+            <h1 className="text-[13px] font-bold text-[#F8FAFC] whitespace-nowrap">
               ترمینال اختیار معامله بورس تهران
             </h1>
           </a>
@@ -150,7 +150,7 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
             onClick={onManualRefresh}
             disabled={isRefreshing}
             aria-label="بروزرسانی فوری"
-            className="h-10 md:h-7 px-3 md:px-2.5 bg-[#161C27] hover:bg-[#1E2634] border border-[#232B39] hover:border-[#344054] disabled:opacity-50 text-[#E6EDF3] rounded text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+            className="h-10 md:h-7 px-3 md:px-2.5 bg-[#141C2E] hover:bg-[#1A243B] border border-[#1E293B] hover:border-[#283548] disabled:opacity-50 text-[#F8FAFC] rounded-md text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8]"
           >
             <RefreshIcon className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
             <span>بروزرسانی</span>
@@ -159,14 +159,14 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
       </div>
 
       {/* Row 2: Compact Market Indices + Status + Tehran Clock + Validation Badge */}
-      <div className="bg-[#0E131B] border-t border-[#1D2533] px-3 py-1">
+      <div className="bg-[#080C17] border-t border-[#1E293B]/80 px-3 py-1">
         <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`px-2 py-0.5 rounded text-[10.5px] font-medium border whitespace-nowrap ${
+              className={`px-2 py-0.5 rounded-md text-[10.5px] font-medium border whitespace-nowrap ${
                 isLive
-                  ? "bg-[#26A69A]/10 text-[#26A69A] border-[#26A69A]/30"
-                  : "bg-[#D99B26]/10 text-[#D99B26] border-[#D99B26]/30"
+                  ? "bg-[#00D294]/10 text-[#00D294] border-[#00D294]/30"
+                  : "bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30"
               }`}
             >
               {isLive ? "داده زنده" : "حالت نمونه"}
@@ -174,10 +174,10 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
 
             {tse && (
               <span
-                className={`px-2 py-0.5 rounded text-[10.5px] font-medium border whitespace-nowrap ${
+                className={`px-2 py-0.5 rounded-md text-[10.5px] font-medium border whitespace-nowrap ${
                   isMarketOpen
-                    ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35"
-                    : "bg-[#D99B26]/10 text-[#D99B26] border-[#D99B26]/30"
+                    ? "bg-[#00D294]/15 text-[#00D294] border-[#00D294]/35"
+                    : "bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30"
                 }`}
               >
                 بازار: {tse.market_state_title || (isMarketOpen ? "باز" : "بسته")}
@@ -207,19 +207,19 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="flex items-center gap-1.5 text-[#8B949E] bg-[#0B0E14] border border-[#232B39] rounded px-2 h-8 md:h-6 t-num whitespace-nowrap"
+              className="flex items-center gap-1.5 text-[#90A1B9] bg-[#040710] border border-[#1E293B] rounded-md px-2 h-8 md:h-6 t-num whitespace-nowrap"
               title="ساعت فعلی تهران و زمان آخرین همگام‌سازی داده با سرور"
             >
-              <ClockIcon className="w-3 h-3 text-[#8B949E] shrink-0" />
-              <span className="text-[10.5px] text-[#8B949E]">تهران</span>
-              <span className="text-[#E6EDF3] font-semibold" dir="ltr">
+              <ClockIcon className="w-3 h-3 text-[#90A1B9] shrink-0" />
+              <span className="text-[10.5px] text-[#90A1B9]">تهران</span>
+              <span className="text-[#F8FAFC] font-semibold" dir="ltr">
                 {clock}
               </span>
               {lastUpdatedLabel && (
                 <>
-                  <span className="text-[#232B39] hidden sm:inline">|</span>
-                  <span className="text-[#8B949E] text-[10.5px] hidden sm:inline">بروزرسانی</span>
-                  <span className="text-[#B6C2CF] text-[10.5px] hidden sm:inline" dir="ltr">
+                  <span className="text-[#1E293B] hidden sm:inline">|</span>
+                  <span className="text-[#90A1B9] text-[10.5px] hidden sm:inline">بروزرسانی</span>
+                  <span className="text-[#CBD5E1] text-[10.5px] hidden sm:inline" dir="ltr">
                     {lastUpdatedLabel}
                   </span>
                 </>
@@ -236,10 +236,10 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
                     onNavigate("/validation", {});
                   }
                 }}
-                className={`h-8 md:h-6 px-2 rounded border inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+                className={`h-8 md:h-6 px-2 rounded-md border inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8] ${
                   meetsTarget
-                    ? "bg-[#26A69A]/10 text-[#26A69A] border-[#26A69A]/30 hover:bg-[#26A69A]/20"
-                    : "bg-[#EF5350]/10 text-[#EF5350] border-[#EF5350]/30 hover:bg-[#EF5350]/20"
+                    ? "bg-[#00D294]/10 text-[#00D294] border-[#00D294]/30 hover:bg-[#00D294]/20"
+                    : "bg-[#FF667F]/10 text-[#FF667F] border-[#FF667F]/30 hover:bg-[#FF667F]/20"
                 }`}
                 title="مشاهده جزئیات اعتبارسنجی داده‌ها"
               >

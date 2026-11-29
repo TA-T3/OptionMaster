@@ -642,14 +642,14 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
       : null;
 
   return (
-    <div className="bg-[#11161F] p-3 space-y-3" data-testid="payoff-simulator-panel">
+    <div className="bg-[#0E1422] p-3 space-y-3" data-testid="payoff-simulator-panel">
       {/* Full-Page Top Context Bar (/payoff route) */}
       {fullPage && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#232B39] text-[11.5px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#1E293B]/85 text-[11.5px]">
           <div className="flex flex-wrap items-center gap-2.5">
             {underlyings.length > 0 && onChangeUnderlying && (
               <div className="flex items-center gap-1.5">
-                <span className="text-[#8B949E] text-[11px] whitespace-nowrap">
+                <span className="text-[#90A1B9] text-[11px] whitespace-nowrap">
                   دارایی پایه:
                 </span>
                 <TerminalSelect
@@ -665,16 +665,16 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               </div>
             )}
 
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#0B0E14] border border-[#232B39] text-[11px] t-num">
-              <span className="text-[#8B949E]">قرارداد فعال:</span>
-              <strong className="text-[#26A69A] font-semibold" data-testid="payoff-active-option">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#080C17] border border-[#1E293B] text-[11px] t-num">
+              <span className="text-[#90A1B9]">قرارداد فعال:</span>
+              <strong className="text-[#00D294] font-semibold" data-testid="payoff-active-option">
                 {selectedOptionSymbol || optLive?.symbol || "—"}
               </strong>
               {spotPrice > 0 && (
                 <>
-                  <span className="text-[#232B39]">|</span>
-                  <span className="text-[#8B949E]">
-                    قیمت پایه: <strong className="text-[#E6EDF3]">{formatInt(spotPrice)}</strong> ریال
+                  <span className="text-[#1E293B]">|</span>
+                  <span className="text-[#90A1B9]">
+                    قیمت پایه: <strong className="text-[#F8FAFC]">{formatInt(spotPrice)}</strong> ریال
                   </span>
                 </>
               )}
@@ -698,7 +698,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                   onNavigateTerminal();
                 }
               }}
-              className="min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#0B0E14] border border-[#232B39] hover:border-[#3B82F6] rounded text-[11px] text-[#E6EDF3] inline-flex items-center gap-1 whitespace-nowrap"
+              className="min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#080C17] border border-[#1E293B] hover:border-[#2291F8] rounded-md text-[11px] text-[#F8FAFC] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
             >
               <span>← ترمینال زنده</span>
             </a>
@@ -707,19 +707,19 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
       )}
 
       {/* Top Toolbar: Quick Presets & Sync Button */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#232B39]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#1E293B]/85">
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-[#8B949E] ml-1">الگوهای آماده:</span>
+          <span className="text-[#90A1B9] ml-1">الگوهای آماده:</span>
           {presets.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => applyPreset(p.id)}
               data-testid={`preset-${p.id}`}
-              className={`px-2.5 min-h-[40px] md:min-h-0 md:h-7 rounded border transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 min-h-[40px] md:min-h-0 md:h-7 rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
                 activePreset === p.id
-                  ? "bg-[#3B82F6] text-white border-[#3B82F6]"
-                  : "bg-[#0B0E14] text-[#CBD5E1] border-[#232B39] hover:border-[#3B82F6]/60 hover:text-white"
+                  ? "bg-[#2291F8] text-white border-[#2291F8]"
+                  : "bg-[#080C17] text-[#CBD5E1] border-[#1E293B] hover:border-[#2291F8]/60 hover:text-[#F8FAFC]"
               }`}
             >
               {p.label}
@@ -731,18 +731,18 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           type="button"
           onClick={() => applyPreset("single")}
           data-testid="sync-current-option-btn"
-          className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#0B0E14] border border-[#232B39] hover:border-[#26A69A] rounded text-[11px] text-[#E6EDF3] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#080C17] border border-[#1E293B] hover:border-[#00D294] rounded-md text-[11px] text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
         >
-          <RefreshIcon className="w-3.5 h-3.5 text-[#26A69A]" />
+          <RefreshIcon className="w-3.5 h-3.5 text-[#00D294]" />
           <span>همگام‌سازی با قرارداد فعلی</span>
         </button>
       </div>
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[11px] t-num">
-        <div className="bg-[#0B0E14] border border-[#232B39] rounded px-3 py-2">
-          <div className="text-[#8B949E] text-[10.5px]">حداکثر سود</div>
-          <div className="mt-0.5 font-bold text-[12.5px] text-[#26A69A]">
+        <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2">
+          <div className="text-[#90A1B9] text-[10.5px]">حداکثر سود</div>
+          <div className="mt-0.5 font-bold text-[12.5px] text-[#00D294]">
             {summary.isUnlimitedProfit ? (
               "نامحدود"
             ) : summary.maxProfit !== null ? (
@@ -756,9 +756,9 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#0B0E14] border border-[#232B39] rounded px-3 py-2">
-          <div className="text-[#8B949E] text-[10.5px]">حداکثر زیان</div>
-          <div className="mt-0.5 font-bold text-[12.5px] text-[#EF5350]">
+        <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2">
+          <div className="text-[#90A1B9] text-[10.5px]">حداکثر زیان</div>
+          <div className="mt-0.5 font-bold text-[12.5px] text-[#FF667F]">
             {summary.isUnlimitedLoss ? (
               "نامحدود"
             ) : summary.maxLoss !== null ? (
@@ -772,9 +772,9 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#0B0E14] border border-[#232B39] rounded px-3 py-2">
-          <div className="text-[#8B949E] text-[10.5px]">نقاط سربه‌سر</div>
-          <div className="mt-0.5 font-semibold text-[#D99B26]">
+        <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2">
+          <div className="text-[#90A1B9] text-[10.5px]">نقاط سربه‌سر</div>
+          <div className="mt-0.5 font-semibold text-[#F59E0B]">
             {summary.breakEvens.length === 0 ? (
               "—"
             ) : (
@@ -790,11 +790,11 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#0B0E14] border border-[#232B39] rounded px-3 py-2">
-          <div className="text-[#8B949E] text-[10.5px]">نتیجه در سناریو فعلی (T+0)</div>
+        <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2">
+          <div className="text-[#90A1B9] text-[10.5px]">نتیجه در سناریو فعلی (T+0)</div>
           <div
             className={`mt-0.5 font-bold text-[12.5px] ${
-              summary.scenarioT0Pnl >= 0 ? "text-[#26A69A]" : "text-[#EF5350]"
+              summary.scenarioT0Pnl >= 0 ? "text-[#00D294]" : "text-[#FF667F]"
             }`}
           >
             <span className="inline-flex items-center gap-1">
@@ -804,7 +804,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           </div>
           {(summary.scenarioReturnPct !== null ||
             (summary.monthlyReturnPct !== null && summary.monthlyReturnPct > 0.05)) && (
-            <div className="text-[10px] text-[#8B949E] mt-0.5">
+            <div className="text-[10px] text-[#90A1B9] mt-0.5">
               {summary.scenarioReturnPct !== null && (
                 <span>
                   بازده: <bdi dir="ltr">{formatSignedPct(summary.scenarioReturnPct, 1)}</bdi>
@@ -820,23 +820,23 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           )}
         </div>
 
-        <div className="bg-[#0B0E14] border border-[#232B39] rounded px-3 py-2 col-span-2 sm:col-span-1">
-          <div className="text-[#8B949E] text-[10.5px]">خالص پرمیوم</div>
+        <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2 col-span-2 sm:col-span-1">
+          <div className="text-[#90A1B9] text-[10.5px]">خالص پرمیوم</div>
           <div
             className={`mt-0.5 font-bold text-[12.5px] ${
-              summary.netPremium >= 0 ? "text-[#26A69A]" : "text-[#E6EDF3]"
+              summary.netPremium >= 0 ? "text-[#00D294]" : "text-[#F8FAFC]"
             }`}
           >
             <span className="inline-flex items-center gap-1">
               <bdi dir="ltr">{formatCompactSignedNum(summary.netPremium)}</bdi>
               <span className="text-[11px] font-medium">ریال</span>
             </span>{" "}
-            <span className="text-[10px] font-normal text-[#8B949E]">
+            <span className="text-[10px] font-normal text-[#90A1B9]">
               ({summary.netPremium >= 0 ? "دریافتی" : "پرداختی"})
             </span>
           </div>
           {summary.hasShortOption && (
-            <div className="text-[10px] text-[#D99B26] mt-0.5">
+            <div className="text-[10px] text-[#F59E0B] mt-0.5">
               موقعیت فروش نیازمند وجه تضمین است
             </div>
           )}
@@ -846,19 +846,19 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
       {/* Interactive SVG Chart + Scenario Sliders */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
         {/* SVG Chart Card */}
-        <div className="xl:col-span-8 bg-[#0B0E14] border border-[#232B39] rounded-md p-2.5 flex flex-col justify-between">
+        <div className="xl:col-span-8 bg-[#0A0F1C] border border-[#1E293B]/85 rounded-lg p-2.5 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-2">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
-                <span className="w-3 h-0.5 bg-[#26A69A] inline-block" />
+                <span className="w-3 h-0.5 bg-[#00D294] inline-block" />
                 <span>سود و زیان در سررسید</span>
               </span>
               <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
-                <span className="w-3 h-0.5 border-t-2 border-dashed border-[#38BDF8] inline-block" />
+                <span className="w-3 h-0.5 border-t-2 border-dashed border-[#2291F8] inline-block" />
                 <span>منحنی قبل از سررسید (T+{daysElapsed})</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#8B949E]">
-                <span className="w-2 h-2 rounded-full bg-[#D99B26] inline-block" />
+              <span className="inline-flex items-center gap-1.5 text-[#90A1B9]">
+                <span className="w-2 h-2 rounded-full bg-[#F59E0B] inline-block" />
                 <span>نقطه سربه‌سر</span>
               </span>
             </div>
@@ -867,14 +867,14 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
             {inspectedPoint && (
               <div
                 data-testid="payoff-crosshair-readout"
-                className="flex flex-wrap items-center gap-2.5 px-2 py-1 rounded bg-[#161C27] border border-[#232B39] text-[10.5px] t-num"
+                className="flex flex-wrap items-center gap-2.5 px-2 py-1 rounded-md bg-[#141C2E] border border-[#283548] text-[10.5px] t-num"
               >
                 <span className="inline-flex items-center gap-1">
                   <span>پایه فرضی:</span>
-                  <bdi dir="ltr" className="text-[#E6EDF3] font-semibold">
+                  <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
                     {formatInt(inspectedPoint.price)}
                   </bdi>
-                  <bdi dir="ltr" className="text-[#8B949E]">
+                  <bdi dir="ltr" className="text-[#90A1B9]">
                     ({formatSignedPct(inspectedPctDiff, 1)})
                   </bdi>
                 </span>
@@ -882,7 +882,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                   <span>سررسید:</span>
                   <span
                     className={`inline-flex items-center gap-1 font-semibold ${
-                      inspectedPoint.expiryPnl >= 0 ? "text-[#26A69A]" : "text-[#EF5350]"
+                      inspectedPoint.expiryPnl >= 0 ? "text-[#00D294]" : "text-[#FF667F]"
                     }`}
                   >
                     <bdi dir="ltr">{formatCompactSignedNum(inspectedPoint.expiryPnl)}</bdi>
@@ -898,7 +898,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 font-semibold ${
-                      inspectedPoint.scenarioPnl >= 0 ? "text-[#38BDF8]" : "text-[#EF5350]"
+                      inspectedPoint.scenarioPnl >= 0 ? "text-[#2291F8]" : "text-[#FF667F]"
                     }`}
                   >
                     <bdi dir="ltr">{formatCompactSignedNum(inspectedPoint.scenarioPnl)}</bdi>
@@ -915,6 +915,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           {chartModel && (
             <svg
               viewBox={`0 0 ${svgW} ${svgH}`}
+              style={{ fontFamily: "'Vazirmatn FD', 'Vazirmatn', sans-serif" }}
               className="w-full h-auto select-none touch-none cursor-crosshair"
               data-testid="payoff-svg-chart"
               onPointerMove={handleSvgPointer}
@@ -951,14 +952,14 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                       y1={y}
                       x2={svgW - padR}
                       y2={y}
-                      stroke={isZero ? "#475569" : "#161C27"}
+                      stroke={isZero ? "#334155" : "#1E293B"}
                       strokeWidth={isZero ? 1.2 : 1}
                     />
                     <text
                       x={padL - 6}
                       y={y + 3.5}
                       textAnchor="end"
-                      fill={isZero ? "#CBD5E1" : "#8B949E"}
+                      fill={isZero ? "#CBD5E1" : "#90A1B9"}
                       fontSize="10"
                       direction="ltr"
                     >
@@ -978,14 +979,14 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                       y1={padT}
                       x2={x}
                       y2={padT + plotH}
-                      stroke="#161C27"
+                      stroke="#1E293B"
                       strokeWidth={1}
                     />
                     <text
                       x={x}
                       y={svgH - 8}
                       textAnchor={i === chartModel.xTicks.length - 1 ? "end" : "middle"}
-                      fill="#8B949E"
+                      fill="#90A1B9"
                       fontSize="10"
                       direction="ltr"
                     >
@@ -998,14 +999,14 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               {/* Profit & Loss shaded areas */}
               <path
                 d={chartModel.expiryArea}
-                fill="#26A69A"
-                fillOpacity={0.18}
+                fill="#00D294"
+                fillOpacity={0.16}
                 clipPath={`url(#${profitClipId})`}
               />
               <path
                 d={chartModel.expiryArea}
-                fill="#EF5350"
-                fillOpacity={0.18}
+                fill="#FF667F"
+                fillOpacity={0.16}
                 clipPath={`url(#${lossClipId})`}
               />
 
@@ -1013,14 +1014,14 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               <path
                 d={chartModel.expiryLine}
                 fill="none"
-                stroke="#26A69A"
+                stroke="#00D294"
                 strokeWidth={2.2}
                 clipPath={`url(#${profitClipId})`}
               />
               <path
                 d={chartModel.expiryLine}
                 fill="none"
-                stroke="#EF5350"
+                stroke="#FF667F"
                 strokeWidth={2.2}
                 clipPath={`url(#${lossClipId})`}
               />
@@ -1029,7 +1030,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               <path
                 d={chartModel.scenarioLine}
                 fill="none"
-                stroke="#38BDF8"
+                stroke="#2291F8"
                 strokeWidth={1.8}
                 strokeDasharray="5 4"
               />
@@ -1042,15 +1043,15 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                     y1={padT}
                     x2={chartModel.toX(effectiveSpot)}
                     y2={padT + plotH}
-                    stroke="#3B82F6"
-                    strokeOpacity={0.65}
+                    stroke="#625FFF"
+                    strokeOpacity={0.75}
                     strokeDasharray="3 3"
                   />
                   <text
                     x={chartModel.toX(effectiveSpot)}
                     y={padT + 10}
                     textAnchor="middle"
-                    fill="#60A5FA"
+                    fill="#94A3B8"
                     fontSize="9.5"
                   >
                     S={formatInt(effectiveSpot)}
@@ -1067,8 +1068,8 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                     cx={chartModel.toX(be.price)}
                     cy={chartModel.zeroY}
                     r={4}
-                    fill="#D99B26"
-                    stroke="#0B0E14"
+                    fill="#F59E0B"
+                    stroke="#0A0F1C"
                     strokeWidth={1.5}
                   />
                 );
@@ -1090,16 +1091,16 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                     cx={chartModel.toX(inspectedPoint.price)}
                     cy={chartModel.toY(inspectedPoint.expiryPnl)}
                     r={4}
-                    fill={inspectedPoint.expiryPnl >= 0 ? "#26A69A" : "#EF5350"}
-                    stroke="#0B0E14"
+                    fill={inspectedPoint.expiryPnl >= 0 ? "#00D294" : "#FF667F"}
+                    stroke="#0A0F1C"
                     strokeWidth={1.5}
                   />
                   <circle
                     cx={chartModel.toX(inspectedPoint.price)}
                     cy={chartModel.toY(inspectedPoint.scenarioPnl)}
                     r={4}
-                    fill="#38BDF8"
-                    stroke="#0B0E14"
+                    fill="#2291F8"
+                    stroke="#0A0F1C"
                     strokeWidth={1.5}
                   />
                 </g>
@@ -1109,9 +1110,9 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
         </div>
 
         {/* 3 Scenario Sliders */}
-        <div className="xl:col-span-4 bg-[#0B0E14] border border-[#232B39] rounded-md p-3 flex flex-col justify-between gap-3 text-[11px]">
-          <div className="flex items-center justify-between border-b border-[#232B39] pb-1.5">
-            <span className="font-semibold text-[#E6EDF3]">تنظیم سناریوی قیمتی و زمانی</span>
+        <div className="xl:col-span-4 bg-[#080C17] border border-[#1E293B]/85 rounded-lg p-3 flex flex-col justify-between gap-3 text-[11px]">
+          <div className="flex items-center justify-between border-b border-[#1E293B] pb-1.5">
+            <span className="font-semibold text-[#F8FAFC]">تنظیم سناریوی قیمتی و زمانی</span>
             <button
               type="button"
               onClick={() => {
@@ -1119,7 +1120,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 setDaysElapsed(0);
                 setIvShiftPct(0);
               }}
-              className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:px-1 sm:py-0 rounded sm:rounded-none bg-[#161C27] sm:bg-transparent border border-[#232B39] sm:border-0 text-[11px] sm:text-[10.5px] text-[#3B82F6] hover:underline cursor-pointer inline-flex items-center justify-center"
+              className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:px-1 sm:py-0 rounded-md sm:rounded-none bg-[#141C2E] sm:bg-transparent border border-[#1E293B] sm:border-0 text-[11px] sm:text-[10.5px] text-[#2291F8] hover:underline cursor-pointer inline-flex items-center justify-center"
             >
               بازنشانی سناریو
             </button>
@@ -1127,9 +1128,9 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
 
           <div className="space-y-3 flex-1 flex flex-col justify-center">
             <div>
-              <div className="flex justify-between text-[#8B949E] mb-1 t-num">
+              <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
                 <span>قیمت فرضی دارایی پایه</span>
-                <bdi dir="ltr" className="text-[#E6EDF3] font-semibold">
+                <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
                   {formatInt(scenarioSpot)} (
                   {formatSignedPct(
                     effectiveSpot > 0 ? ((scenarioSpot - effectiveSpot) / effectiveSpot) * 100 : 0,
@@ -1147,14 +1148,14 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 step={sliderStep}
                 value={Math.min(sliderMaxSpot, Math.max(sliderMinSpot, scenarioSpot))}
                 onChange={(e) => setScenarioSpot(Number(e.target.value))}
-                className="w-full accent-[#3B82F6] cursor-pointer"
+                className="w-full accent-[#2291F8] cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-[#8B949E] mb-1 t-num">
+              <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
                 <span>روزهای سپری‌شده تا سررسید</span>
-                <span className="text-[#38BDF8] font-semibold inline-flex items-center gap-1">
+                <span className="text-[#2291F8] font-semibold inline-flex items-center gap-1">
                   <bdi dir="ltr">
                     {daysElapsed} / {maxDte}
                   </bdi>
@@ -1170,14 +1171,14 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 step={1}
                 value={daysElapsed}
                 onChange={(e) => setDaysElapsed(Number(e.target.value))}
-                className="w-full accent-[#38BDF8] cursor-pointer"
+                className="w-full accent-[#2291F8] cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-[#8B949E] mb-1 t-num">
+              <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
                 <span>تغییر نوسان ضمنی (ΔIV)</span>
-                <bdi dir="ltr" className="text-[#E6EDF3] font-semibold">
+                <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
                   {ivShiftPct > 0 ? `+${ivShiftPct}%` : `${ivShiftPct}%`}
                 </bdi>
               </div>
@@ -1190,12 +1191,12 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 step={1}
                 value={ivShiftPct}
                 onChange={(e) => setIvShiftPct(Number(e.target.value))}
-                className="w-full accent-[#D99B26] cursor-pointer"
+                className="w-full accent-[#F59E0B] cursor-pointer"
               />
             </div>
           </div>
 
-          <div className="text-[10.5px] text-[#8B949E] border-t border-[#232B39] pt-2 t-num">
+          <div className="text-[10.5px] text-[#90A1B9] border-t border-[#1E293B] pt-2 t-num">
             نرخ بدون ریسک: <bdi dir="ltr">{analyticsSettings.riskFreeRatePct}%</bdi> · اندازه هر
             قرارداد اختیار: <bdi dir="ltr">1,000</bdi> سهم
           </div>
@@ -1203,9 +1204,9 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
       </div>
 
       {/* Multi-Leg Strategy Builder Table (up to 4 legs) */}
-      <div className="bg-[#0B0E14] border border-[#232B39] rounded-md overflow-hidden">
-        <div className="px-3 py-2 border-b border-[#232B39] bg-[#141A24] flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11.5px] font-semibold text-[#E6EDF3]">
+      <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-lg overflow-hidden">
+        <div className="px-3 py-2 border-b border-[#1E293B] bg-[#141C2E] flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11.5px] font-semibold text-[#F8FAFC]">
             پایه‌های استراتژی ({legs.length} از 4 پا)
           </div>
           <button
@@ -1213,7 +1214,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
             onClick={addEmptyLeg}
             disabled={legs.length >= 4}
             data-testid="add-leg-btn"
-            className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#161C27] border border-[#2B3548] hover:border-[#3B82F6] rounded text-[11px] text-[#E6EDF3] cursor-pointer disabled:opacity-45"
+            className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#0E1422] border border-[#283548] hover:border-[#2291F8] rounded-md text-[11px] text-[#F8FAFC] cursor-pointer disabled:opacity-45 transition-colors"
           >
             + افزودن پای جدید
           </button>
@@ -1222,7 +1223,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-[11px] text-center border-collapse t-num">
             <thead>
-              <tr className="bg-[#161C27] text-[#8B949E] border-b border-[#232B39] whitespace-nowrap">
+              <tr className="bg-[#141C2E]/70 text-[#90A1B9] border-b border-[#1E293B] whitespace-nowrap">
                 <th className="py-1.5 px-2 font-medium">ابزار</th>
                 <th className="py-1.5 px-2 font-medium">جهت</th>
                 <th className="py-1.5 px-2 font-medium">قرارداد زنجیره</th>
@@ -1241,7 +1242,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 return (
                   <tr
                     key={leg.id}
-                    className="border-b border-[#1B222F] last:border-b-0 whitespace-nowrap"
+                    className="border-b border-[#1E293B]/60 last:border-b-0 whitespace-nowrap"
                   >
                     <td className="py-1.5 px-1.5">
                       <select
@@ -1274,7 +1275,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                             });
                           }
                         }}
-                        className="h-9 md:h-7 px-2 bg-[#161C27] border border-[#232B39] rounded text-[#E6EDF3]"
+                        className="h-9 md:h-7 px-2 bg-[#141C2E] border border-[#1E293B] rounded-md text-[#F8FAFC]"
                       >
                         <option value="call">اختیار خرید (Call)</option>
                         <option value="put">اختیار فروش (Put)</option>
@@ -1287,8 +1288,8 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                         value={leg.side}
                         aria-label="جهت معامله"
                         onChange={(e) => updateLeg(leg.id, { side: e.target.value as LegSide })}
-                        className={`h-9 md:h-7 px-2 bg-[#161C27] border border-[#232B39] rounded font-medium ${
-                          leg.side === "long" ? "text-[#26A69A]" : "text-[#EF5350]"
+                        className={`h-9 md:h-7 px-2 bg-[#141C2E] border border-[#1E293B] rounded-md font-medium ${
+                          leg.side === "long" ? "text-[#00D294]" : "text-[#FF667F]"
                         }`}
                       >
                         <option value="long">خرید (Long)</option>
@@ -1298,7 +1299,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
 
                     <td className="py-1.5 px-1.5">
                       {isStock ? (
-                        <span className="text-[#3B82F6] font-medium">{uaSymbol || "سهم پایه"}</span>
+                        <span className="text-[#2291F8] font-medium">{uaSymbol || "سهم پایه"}</span>
                       ) : (
                         <select
                           value={leg.insCode || ""}
@@ -1317,7 +1318,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                               });
                             }
                           }}
-                          className="h-9 md:h-7 px-2 bg-[#161C27] border border-[#232B39] rounded text-[#E6EDF3] max-w-[190px]"
+                          className="h-9 md:h-7 px-2 bg-[#141C2E] border border-[#1E293B] rounded-md text-[#F8FAFC] max-w-[190px]"
                         >
                           <option value="">سفارشی ({leg.symbol || "دستی"})</option>
                           {sideChoices.map((c) => (
@@ -1331,7 +1332,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
 
                     <td className="py-1.5 px-1.5">
                       {isStock ? (
-                        <span className="text-[#636E7B]">—</span>
+                        <span className="text-[#64748B]">—</span>
                       ) : (
                         <input
                           type="number"
@@ -1342,7 +1343,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                             updateLeg(leg.id, { strike: Math.max(0, Number(e.target.value) || 0) })
                           }
                           dir="ltr"
-                          className="w-20 h-9 md:h-7 px-1.5 bg-[#161C27] border border-[#232B39] rounded text-center text-[#E6EDF3]"
+                          className="w-20 h-9 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] rounded-md text-center text-[#F8FAFC]"
                         />
                       )}
                     </td>
@@ -1357,7 +1358,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                           updateLeg(leg.id, { premium: Math.max(0, Number(e.target.value) || 0) })
                         }
                         dir="ltr"
-                        className="w-20 h-9 md:h-7 px-1.5 bg-[#161C27] border border-[#232B39] rounded text-center text-[#E6EDF3]"
+                        className="w-20 h-9 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] rounded-md text-center text-[#F8FAFC]"
                       />
                     </td>
 
@@ -1371,17 +1372,17 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                           updateLeg(leg.id, { quantity: Math.max(1, Number(e.target.value) || 1) })
                         }
                         dir="ltr"
-                        className="w-16 h-9 md:h-7 px-1.5 bg-[#161C27] border border-[#232B39] rounded text-center text-[#E6EDF3]"
+                        className="w-16 h-9 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] rounded-md text-center text-[#F8FAFC]"
                       />
                     </td>
 
-                    <td className="py-1.5 px-1.5 text-[#8B949E]">
+                    <td className="py-1.5 px-1.5 text-[#90A1B9]">
                       {isStock ? "1 سهم" : formatInt(leg.contractSize)}
                     </td>
 
                     <td className="py-1.5 px-1.5">
                       {isStock ? (
-                        <span className="text-[#636E7B]">—</span>
+                        <span className="text-[#64748B]">—</span>
                       ) : (
                         <input
                           type="number"
@@ -1393,7 +1394,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                             updateLeg(leg.id, { dte: Math.max(1, Number(e.target.value) || 1) })
                           }
                           dir="ltr"
-                          className="w-14 h-9 md:h-7 px-1 bg-[#161C27] border border-[#232B39] rounded text-center text-[#E6EDF3]"
+                          className="w-14 h-9 md:h-7 px-1 bg-[#141C2E] border border-[#1E293B] rounded-md text-center text-[#F8FAFC]"
                         />
                       )}
                     </td>
@@ -1404,7 +1405,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                         onClick={() => removeLeg(leg.id)}
                         disabled={legs.length <= 1}
                         aria-label="حذف پا"
-                        className="p-2 md:p-1 rounded text-[#8B949E] hover:text-[#EF5350] cursor-pointer disabled:opacity-30"
+                        className="p-2 md:p-1 rounded-md text-[#90A1B9] hover:text-[#FF667F] cursor-pointer disabled:opacity-30"
                       >
                         <XIcon className="w-3.5 h-3.5" />
                       </button>

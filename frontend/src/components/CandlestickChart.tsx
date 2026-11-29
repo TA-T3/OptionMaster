@@ -66,29 +66,29 @@ const OhlcLegendBar = React.memo(
 
       if (!defaultData) return null;
       const data = hovered ?? defaultData;
-      const valueColor = data.isBull ? "text-[#26A69A]" : "text-[#EF5350]";
+      const valueColor = data.isBull ? "text-[#00D294]" : "text-[#FF667F]";
 
       return (
-        <div className="mt-1.5 pt-1.5 border-t border-[#1E2633] flex items-center justify-start">
+        <div className="mt-1.5 pt-1.5 border-t border-[#1E293B]/70 flex items-center justify-start">
           <div
             dir="ltr"
             data-testid="ohlc-legend"
             className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] leading-tight font-medium t-num max-w-full"
           >
             <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-              <span className="text-[#8B949E] font-normal">O</span>
+              <span className="text-[#90A1B9] font-normal">O</span>
               <span className={valueColor}>{data.open}</span>
             </span>
             <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-              <span className="text-[#8B949E] font-normal">H</span>
+              <span className="text-[#90A1B9] font-normal">H</span>
               <span className={valueColor}>{data.high}</span>
             </span>
             <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-              <span className="text-[#8B949E] font-normal">L</span>
+              <span className="text-[#90A1B9] font-normal">L</span>
               <span className={valueColor}>{data.low}</span>
             </span>
             <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-              <span className="text-[#8B949E] font-normal">C</span>
+              <span className="text-[#90A1B9] font-normal">C</span>
               <span className={valueColor}>{data.close}</span>
             </span>
             <span className={`inline-flex items-center gap-1 whitespace-nowrap ${valueColor}`}>
@@ -186,14 +186,15 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+    let disposed = false;
 
     const chart = createChart(el, {
       width: el.clientWidth || 640,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: "#0B0E14" },
-        textColor: "#8B949E",
-        fontFamily: '"Vazirmatn", Tahoma, system-ui, sans-serif',
+        background: { type: ColorType.Solid, color: "#0E1422" },
+        textColor: "#90A1B9",
+        fontFamily: "'Vazirmatn FD', 'Vazirmatn', Tahoma, sans-serif",
       },
       localization: {
         priceFormatter: (price: number) => {
@@ -204,20 +205,24 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
           formatJalaliCrosshairTime(Number(time), isDailyRef.current),
       },
       grid: {
-        vertLines: { color: "#161C27" },
-        horzLines: { color: "#161C27" },
+        vertLines: { color: "rgba(30, 41, 59, 0.5)" },
+        horzLines: { color: "rgba(30, 41, 59, 0.5)" },
+      },
+      crosshair: {
+        vertLine: { color: "#475569", labelBackgroundColor: "#1E293B" },
+        horzLine: { color: "#475569", labelBackgroundColor: "#1E293B" },
       },
       timeScale: {
         timeVisible: true,
         secondsVisible: false,
-        borderColor: "#232B39",
+        borderColor: "#1E293B",
         rightOffset: 3,
         barSpacing: 6,
         tickMarkFormatter: (time: Time, tickMarkType: TickMarkType) =>
           formatJalaliChartTick(Number(time), tickMarkType, isDailyRef.current),
       },
       rightPriceScale: {
-        borderColor: "#232B39",
+        borderColor: "#1E293B",
         scaleMargins: {
           top: 0.16,
           bottom: 0.28,
@@ -252,11 +257,13 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     };
 
     const candleSeries = chart.addCandlestickSeries({
-      upColor: "#26A69A",
-      downColor: "#EF5350",
+      upColor: "#00D294",
+      downColor: "#FF667F",
       borderVisible: false,
-      wickUpColor: "#26A69A",
-      wickDownColor: "#EF5350",
+      borderUpColor: "#00D294",
+      borderDownColor: "#FF667F",
+      wickUpColor: "#00D294",
+      wickDownColor: "#FF667F",
       priceFormat: {
         type: "price",
         precision: 0,
@@ -266,7 +273,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     });
 
     const ffillSeries = chart.addLineSeries({
-      color: "#3B82F6",
+      color: "#2291F8",
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
@@ -279,7 +286,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     });
 
     const volumeSeries = chart.addHistogramSeries({
-      color: "#3B82F6",
+      color: "#2291F8",
       priceFormat: { type: "volume" },
       priceScaleId: "",
       priceLineVisible: false,
@@ -293,6 +300,17 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     candleSeriesRef.current = candleSeries;
     ffillSeriesRef.current = ffillSeries;
     volumeSeriesRef.current = volumeSeries;
+
+    // Re-apply fontFamily after webfont settles so Canvas2D axes render Vazirmatn FD glyphs
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!disposed && chartRef.current) {
+          chartRef.current.applyOptions({
+            layout: { fontFamily: "'Vazirmatn FD', 'Vazirmatn', Tahoma, sans-serif" },
+          });
+        }
+      });
+    }
 
     const handleCrosshairMove = (param: MouseEventParams<Time>) => {
       const elNow = containerRef.current;
@@ -329,6 +347,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     window.addEventListener("resize", handleResize);
 
     return () => {
+      disposed = true;
       chart.unsubscribeCrosshairMove(handleCrosshairMove);
       window.removeEventListener("resize", handleResize);
       chart.remove();
@@ -383,7 +402,11 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
       sorted.map((c) => ({
         time: (c.bucket_epoch + TEHRAN_DISPLAY_OFFSET_SEC) as UTCTimestamp,
         value: c.volume,
-        color: c.is_sparse ? "#232B39" : c.close >= c.open ? "#26A69A66" : "#EF535066",
+        color: c.is_sparse
+          ? "rgba(30, 41, 59, 0.55)"
+          : c.close >= c.open
+          ? "rgba(0, 210, 148, 0.30)"
+          : "rgba(255, 102, 127, 0.30)",
       }))
     );
 
@@ -440,34 +463,34 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
   }, []);
 
   return (
-    <div className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
-      <div className="px-3 py-2 border-b border-[#232B39] bg-[#141A24]">
+    <div className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden">
+      <div className="px-3 py-2 border-b border-[#1E293B]/85 bg-[#141C2E]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-[12.5px] font-semibold text-[#E6EDF3] truncate">{title}</h3>
+            <h3 className="text-[12.5px] font-semibold text-[#F8FAFC] truncate">{title}</h3>
             {subtitle && (
-              <p className="text-[11px] text-[#B6C2CF] mt-0.5 truncate t-num">{subtitle}</p>
+              <p className="text-[11px] text-[#90A1B9] mt-0.5 truncate t-num">{subtitle}</p>
             )}
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="text-[11px] text-[#B6C2CF] t-num whitespace-nowrap">
+            <div className="text-[11px] text-[#90A1B9] t-num whitespace-nowrap">
               <span>کندل: </span>
-              <span className="text-[#E6EDF3] font-medium">{candles.length}</span>
+              <span className="text-[#F8FAFC] font-medium">{candles.length}</span>
               {idleMinutesCount > 0 && (
-                <span className="text-[#8B949E] mr-2">
-                  (بدون معامله: <span className="text-[#D99B26]">{idleMinutesCount}</span>)
+                <span className="text-[#90A1B9] mr-2">
+                  (بدون معامله: <span className="text-[#F59E0B]">{idleMinutesCount}</span>)
                 </span>
               )}
             </div>
 
-            <div className="inline-flex items-center bg-[#0B0E14] border border-[#232B39] rounded p-0.5 gap-0.5">
+            <div className="inline-flex items-center bg-[#080C17] border border-[#1E293B] rounded-md p-0.5 gap-0.5">
               <button
                 type="button"
                 onClick={() => handleZoom(0.75)}
                 aria-label="بزرگنمایی نمودار"
                 title="بزرگنمایی"
-                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#161C27] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#3B82F6]"
+                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#2291F8]"
               >
                 <ZoomInIcon className="w-3.5 h-3.5" />
               </button>
@@ -476,7 +499,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
                 onClick={() => handleZoom(1.33)}
                 aria-label="کوچکنمایی نمودار"
                 title="کوچکنمایی"
-                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#161C27] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#3B82F6]"
+                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#2291F8]"
               >
                 <ZoomOutIcon className="w-3.5 h-3.5" />
               </button>
@@ -485,7 +508,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
                 onClick={handleResetZoom}
                 aria-label="بازنشانی زوم نمودار"
                 title="نمایش کل بازه"
-                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#161C27] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#3B82F6]"
+                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#2291F8]"
               >
                 <ResetZoomIcon className="w-3.5 h-3.5" />
               </button>
@@ -496,11 +519,11 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
         <OhlcLegendBar ref={legendRef} defaultData={latestLegend} />
       </div>
 
-      <div className="relative w-full overflow-hidden bg-[#0B0E14]">
+      <div className="relative w-full overflow-hidden bg-[#0E1422]">
         <div ref={containerRef} className="w-full" />
         {!loading && candles.length === 0 && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0B0E14]/85 px-4">
-            <span className="text-[12px] text-[#E2E8F0] bg-[#11161F] border border-[#232B39] px-3 py-1.5 rounded">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0E1422]/85 px-4">
+            <span className="text-[12px] text-[#F8FAFC] bg-[#111726] border border-[#283548] px-3 py-1.5 rounded-md">
               معامله‌ای برای رسم نمودار در این بازه ثبت نشده است
             </span>
           </div>
@@ -509,10 +532,10 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className="absolute inset-0 z-20 flex items-center justify-center bg-[#0B0E14]/65 backdrop-blur-[1px]"
+            className="absolute inset-0 z-20 flex items-center justify-center bg-[#0E1422]/70 backdrop-blur-[1px]"
           >
-            <div className="inline-flex items-center gap-2 text-[11.5px] text-[#E6EDF3] bg-[#11161F] border border-[#232B39] px-3 py-1.5 rounded shadow-lg">
-              <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[#3B82F6] border-t-transparent animate-spin" />
+            <div className="inline-flex items-center gap-2 text-[11.5px] text-[#F8FAFC] bg-[#111726] border border-[#283548] px-3 py-1.5 rounded-md shadow-lg">
+              <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[#2291F8] border-t-transparent animate-spin" />
               <span>در حال بارگذاری نمودار...</span>
             </div>
           </div>

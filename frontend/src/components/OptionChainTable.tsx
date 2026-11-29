@@ -106,14 +106,14 @@ const ANALYTICS_ONLY_SORT_KEYS = new Set<ChainSortKey>([
 const moneynessBadge = (status: MoneynessStatus | null) => {
   if (!status) return null;
   const styles: Record<MoneynessStatus, string> = {
-    ITM: "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35",
-    ATM: "bg-[#D99B26]/15 text-[#D99B26] border-[#D99B26]/40",
-    OTM: "bg-[#1C2331] text-[#9DA7B3] border-[#2B3548]",
+    ITM: "bg-[#00D294]/15 text-[#00D294] border-[#00D294]/35",
+    ATM: "bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40",
+    OTM: "bg-[#141C2E] text-[#90A1B9] border-[#283548]",
   };
   return (
     <span
       title={MONEYNESS_TITLE[status]}
-      className={`px-1 py-0.5 text-[10px] font-medium rounded border t-num ${styles[status]}`}
+      className={`px-1 py-0.5 text-[10px] font-medium rounded-md border t-num ${styles[status]}`}
     >
       {status}
     </span>
@@ -123,12 +123,12 @@ const moneynessBadge = (status: MoneynessStatus | null) => {
 function renderChangePct(pct: number | undefined) {
   if (pct === undefined || Math.abs(pct) < 1e-9) {
     return (
-      <span dir="ltr" className="inline-block text-[#636E7B] t-num">
+      <span dir="ltr" className="inline-block text-[#64748B] t-num">
         0.0%
       </span>
     );
   }
-  const color = pct > 0 ? "text-[#26A69A]" : "text-[#EF5350]";
+  const color = pct > 0 ? "text-[#00D294]" : "text-[#FF667F]";
   return (
     <span dir="ltr" className={`inline-block t-num ${color}`}>
       {formatSignedPct(pct, 1)}
@@ -137,10 +137,10 @@ function renderChangePct(pct: number | undefined) {
 }
 
 function spreadColorClass(status: LiquidityStatus): string {
-  if (status === "tight") return "text-[#26A69A]";
-  if (status === "moderate") return "text-[#D99B26]";
-  if (status === "wide") return "text-[#EF5350]";
-  return "text-[#D99B26]";
+  if (status === "tight") return "text-[#00D294]";
+  if (status === "moderate") return "text-[#F59E0B]";
+  if (status === "wide") return "text-[#FF667F]";
+  return "text-[#F59E0B]";
 }
 
 function getSortMetric(item: EnrichedChainRow, key: ChainSortKey): number | null {
@@ -204,8 +204,8 @@ const SortHeaderButton: React.FC<SortHeaderButtonProps> = ({
       type="button"
       onClick={() => onToggleSort(sortKey, defaultDir)}
       title={tooltip ? undefined : title}
-      className={`inline-flex items-center justify-center gap-0.5 cursor-pointer select-none transition-colors hover:text-[#E6EDF3] ${
-        active ? "text-[#3B82F6]" : ""
+      className={`inline-flex items-center justify-center gap-0.5 cursor-pointer select-none transition-colors hover:text-[#F8FAFC] ${
+        active ? "text-[#2291F8]" : ""
       } ${className}`}
     >
       <span className={tooltip ? "underline decoration-dotted underline-offset-[3px] decoration-current/40" : undefined}>
@@ -244,13 +244,13 @@ function renderAnalyticsSideCells(
   if (!hasContract || !analytics) {
     return (
       <>
-        <td className={`py-1.5 px-1 text-[#636E7B] ${cellBg}`}>—</td>
-        <td className={`py-1.5 px-1 text-[#636E7B] ${cellBg}`}>—</td>
-        <td className={`py-1.5 px-1 text-[#636E7B] ${cellBg}`}>—</td>
-        <td className={`py-1.5 px-1 text-[#636E7B] ${cellBg}`}>—</td>
-        <td className={`py-1.5 px-1 text-[#636E7B] ${cellBg}`}>—</td>
-        <td className={`py-1.5 px-1 text-[#636E7B] ${cellBg}`}>—</td>
-        <td className={`py-1.5 px-1 text-[#636E7B] ${cellBg}`}>—</td>
+        <td className={`py-1.5 px-1 text-[#64748B] ${cellBg}`}>—</td>
+        <td className={`py-1.5 px-1 text-[#64748B] ${cellBg}`}>—</td>
+        <td className={`py-1.5 px-1 text-[#64748B] ${cellBg}`}>—</td>
+        <td className={`py-1.5 px-1 text-[#64748B] ${cellBg}`}>—</td>
+        <td className={`py-1.5 px-1 text-[#64748B] ${cellBg}`}>—</td>
+        <td className={`py-1.5 px-1 text-[#64748B] ${cellBg}`}>—</td>
+        <td className={`py-1.5 px-1 text-[#64748B] ${cellBg}`}>—</td>
       </>
     );
   }
@@ -268,27 +268,27 @@ function renderAnalyticsSideCells(
     analytics.liquidityStatus === "no_ask" ||
     analytics.liquidityStatus === "no_bid"
       ? spreadColorClass(analytics.liquidityStatus)
-      : "text-[#636E7B]";
+      : "text-[#64748B]";
 
   const bsColor =
     analytics.bsDiffPct === null
-      ? "text-[#636E7B]"
+      ? "text-[#64748B]"
       : analytics.bsDiffPct < -0.05
-      ? "text-[#26A69A]"
+      ? "text-[#00D294]"
       : analytics.bsDiffPct > 0.05
-      ? "text-[#EF5350]"
-      : "text-[#E6EDF3]";
+      ? "text-[#FF667F]"
+      : "text-[#F8FAFC]";
 
   const deltaColor =
     analytics.delta === null
-      ? "text-[#636E7B]"
+      ? "text-[#64748B]"
       : analytics.delta >= 0
-      ? "text-[#26A69A]"
-      : "text-[#EF5350]";
+      ? "text-[#00D294]"
+      : "text-[#FF667F]";
 
   return (
     <>
-      <td className={`py-1.5 px-1 text-[#E6EDF3] font-medium ${cellBg}`}>
+      <td className={`py-1.5 px-1 text-[#F8FAFC] font-medium ${cellBg}`}>
         {price > 0 ? formatInt(price) : "—"}
       </td>
       <td
@@ -304,7 +304,7 @@ function renderAnalyticsSideCells(
             {formatSignedPct(analytics.breakEvenPct, 1)}
           </bdi>
         ) : (
-          <span className="text-[#636E7B]">—</span>
+          <span className="text-[#64748B]">—</span>
         )}
       </td>
       <td className={`py-1.5 px-1 ${cellBg}`}>
@@ -314,20 +314,20 @@ function renderAnalyticsSideCells(
       </td>
       <td className={`py-1.5 px-1 ${cellBg}`}>
         {analytics.effectiveLeverage !== null ? (
-          <bdi dir="ltr" className="text-[#3B82F6] font-semibold">
+          <bdi dir="ltr" className="text-[#2291F8] font-semibold">
             {analytics.effectiveLeverage.toFixed(1)}x
           </bdi>
         ) : (
-          <span className="text-[#636E7B]">—</span>
+          <span className="text-[#64748B]">—</span>
         )}
       </td>
       <td className={`py-1.5 px-1 ${cellBg}`}>
         {analytics.impliedVolatility !== null ? (
-          <bdi dir="ltr" className="text-[#E6EDF3]">
+          <bdi dir="ltr" className="text-[#F8FAFC]">
             {Math.round(analytics.impliedVolatility * 100)}%
           </bdi>
         ) : (
-          <span className="text-[#636E7B]">—</span>
+          <span className="text-[#64748B]">—</span>
         )}
       </td>
       <td className={`py-1.5 px-1 ${cellBg}`}>
@@ -336,7 +336,7 @@ function renderAnalyticsSideCells(
             {analytics.delta.toFixed(2)}
           </bdi>
         ) : (
-          <span className="text-[#636E7B]">—</span>
+          <span className="text-[#64748B]">—</span>
         )}
       </td>
       <td
@@ -352,7 +352,7 @@ function renderAnalyticsSideCells(
             {formatBsDiffPct(analytics.bsDiffPct)}
           </bdi>
         ) : (
-          <span className="text-[#636E7B]">—</span>
+          <span className="text-[#64748B]">—</span>
         )}
       </td>
     </>
@@ -560,37 +560,37 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
   const totalCols = viewMode === "board" ? 14 : 18;
 
   return (
-    <div className="bg-[#11161F]">
+    <div className="bg-[#0E1422]">
       {/* Toolbar */}
-      <div className="px-3 py-2.5 border-b border-[#232B39] flex flex-wrap items-center justify-between gap-2.5">
+      <div className="px-3 py-2.5 border-b border-[#1E293B]/85 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           {spotPrice > 0 && (
-            <span className="px-2 py-1 rounded bg-[#0B0E14] border border-[#232B39] text-[#8B949E] t-num">
-              قیمت پایه: <strong className="text-[#E6EDF3]">{formatInt(spotPrice)}</strong> ریال
+            <span className="px-2 py-1 rounded-md bg-[#080C17] border border-[#1E293B] text-[#90A1B9] t-num">
+              قیمت پایه: <strong className="text-[#F8FAFC]">{formatInt(spotPrice)}</strong> ریال
             </span>
           )}
-          <span className="text-[#8B949E] t-num">
+          <span className="text-[#90A1B9] t-num">
             نمایش {filteredAndSorted.length} از {chain.length} ردیف
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex items-center">
-            <SearchIcon className="w-3.5 h-3.5 text-[#8B949E] absolute right-2.5 pointer-events-none" />
+            <SearchIcon className="w-3.5 h-3.5 text-[#90A1B9] absolute right-2.5 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="جستجوی نماد یا اعمال..."
               aria-label="جستجو در زنجیره اختیار"
-              className="h-10 md:h-7 pr-8 pl-6 bg-[#0B0E14] border border-[#232B39] focus:border-[#3B82F6] rounded text-[11.5px] text-[#E6EDF3] placeholder-[#636E7B] w-44 focus:outline-none"
+              className="h-10 md:h-7 pr-8 pl-6 bg-[#080C17] border border-[#1E293B] focus:border-[#2291F8] rounded-md text-[11.5px] text-[#F8FAFC] placeholder-[#64748B] w-44 focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 aria-label="پاک کردن جستجو"
                 onClick={() => setSearchQuery("")}
-                className="absolute left-2 p-1 text-[#8B949E] hover:text-[#E6EDF3] cursor-pointer"
+                className="absolute left-2 p-1 text-[#90A1B9] hover:text-[#F8FAFC] cursor-pointer"
               >
                 <XIcon className="w-3 h-3" />
               </button>
@@ -628,15 +628,15 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
 
       {/* Jalali Expiration Filter Pills */}
       {expiries.length > 0 && (
-        <div className="px-3 py-2 border-b border-[#232B39] bg-[#0E131B] flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-[#8B949E] ml-1">سررسید:</span>
+        <div className="px-3 py-2 border-b border-[#1E293B]/85 bg-[#080C17] flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-[#90A1B9] ml-1">سررسید:</span>
           <button
             type="button"
             onClick={() => setSelectedExpiry("ALL")}
-            className={`px-2.5 md:px-2 min-h-[38px] md:min-h-0 py-1 md:py-0.5 rounded border t-num transition-colors cursor-pointer ${
+            className={`px-2.5 md:px-2 min-h-[38px] md:min-h-0 py-1 md:py-0.5 rounded-md border t-num transition-colors cursor-pointer ${
               selectedExpiry === "ALL"
-                ? "bg-[#3B82F6] text-white border-[#3B82F6]"
-                : "bg-[#11161F] text-[#8B949E] border-[#232B39] hover:text-[#E6EDF3]"
+                ? "bg-[#2291F8] text-white border-[#2291F8]"
+                : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC]"
             }`}
           >
             همه ({chain.length})
@@ -646,10 +646,10 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
               key={endDate}
               type="button"
               onClick={() => setSelectedExpiry(endDate)}
-              className={`px-2.5 md:px-2 min-h-[38px] md:min-h-0 py-1 md:py-0.5 rounded border t-num transition-colors cursor-pointer ${
+              className={`px-2.5 md:px-2 min-h-[38px] md:min-h-0 py-1 md:py-0.5 rounded-md border t-num transition-colors cursor-pointer ${
                 selectedExpiry === endDate
-                  ? "bg-[#3B82F6] text-white border-[#3B82F6]"
-                  : "bg-[#11161F] text-[#8B949E] border-[#232B39] hover:text-[#E6EDF3]"
+                  ? "bg-[#2291F8] text-white border-[#2291F8]"
+                  : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC]"
               }`}
             >
               {formatJalaliDate(endDate)} ({dte} روز)
@@ -662,10 +662,10 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
       <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
         <table className="w-full text-[11px] text-center border-collapse t-num">
           <thead className="sticky top-0 z-10">
-            <tr className="bg-[#161C27] text-[#8B949E] border-b border-[#232B39] whitespace-nowrap">
+            <tr className="bg-[#141C2E] text-[#90A1B9] border-b border-[#1E293B] whitespace-nowrap">
               {viewMode === "board" ? (
                 <>
-                  <th className="py-2 px-1.5 font-semibold text-[#26A69A]">اختیار خرید (Call)</th>
+                  <th className="py-2 px-1.5 font-semibold text-[#00D294]">اختیار خرید (Call)</th>
                   <th className="py-2 px-1 font-medium">وضعیت</th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("call_oi")}>
                     <SortHeaderButton
@@ -689,7 +689,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                 </>
               ) : (
                 <>
-                  <th className="py-2 px-1.5 font-semibold text-[#26A69A]">اختیار خرید (Call)</th>
+                  <th className="py-2 px-1.5 font-semibold text-[#00D294]">اختیار خرید (Call)</th>
                   <th className="py-2 px-1 font-medium">قیمت</th>
                   <th className="py-2 px-1 font-medium">
                     <MetricTooltip
@@ -749,7 +749,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
               )}
 
               <th
-                className="py-2 px-2 bg-[#1B2230] border-x border-[#232B39] text-[#E6EDF3] font-bold"
+                className="py-2 px-2 bg-[#141C2E] border-x border-[#1E293B] text-[#F8FAFC] font-bold"
                 aria-sort={thAriaSort("strike")}
               >
                 <SortHeaderButton
@@ -761,7 +761,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                 />
               </th>
               <th
-                className="py-2 px-1.5 bg-[#1B2230] border-l border-[#232B39] text-[#8B949E] font-medium"
+                className="py-2 px-1.5 bg-[#141C2E] border-l border-[#1E293B] text-[#90A1B9] font-medium"
                 aria-sort={thAriaSort("dte")}
               >
                 <SortHeaderButton
@@ -775,7 +775,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
 
               {viewMode === "board" ? (
                 <>
-                  <th className="py-2 px-1.5 font-semibold text-[#EF5350]">اختیار فروش (Put)</th>
+                  <th className="py-2 px-1.5 font-semibold text-[#FF667F]">اختیار فروش (Put)</th>
                   <th className="py-2 px-1 font-medium">وضعیت</th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("put_oi")}>
                     <SortHeaderButton
@@ -799,7 +799,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                 </>
               ) : (
                 <>
-                  <th className="py-2 px-1.5 font-semibold text-[#EF5350]">اختیار فروش (Put)</th>
+                  <th className="py-2 px-1.5 font-semibold text-[#FF667F]">اختیار فروش (Put)</th>
                   <th className="py-2 px-1 font-medium">قیمت</th>
                   <th className="py-2 px-1 font-medium">
                     <MetricTooltip
@@ -862,7 +862,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
           <tbody>
             {filteredAndSorted.length === 0 ? (
               <tr>
-                <td colSpan={totalCols} className="py-8 text-[#636E7B]">
+                <td colSpan={totalCols} className="py-8 text-[#64748B]">
                   قراردادی با فیلترهای انتخاب‌شده یافت نشد
                 </td>
               </tr>
@@ -889,14 +889,14 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                     (moneynessFilter === "ITM" || moneynessFilter === "OTM") &&
                     putMoneyness !== moneynessFilter;
 
-                  const callBg = `bg-[#26A69A]/[0.03] ${callDimmed ? "opacity-25" : ""}`;
-                  const putBg = `bg-[#EF5350]/[0.03] ${putDimmed ? "opacity-25" : ""}`;
+                  const callBg = `bg-[#00D294]/[0.03] ${callDimmed ? "opacity-25" : ""}`;
+                  const putBg = `bg-[#FF667F]/[0.03] ${putDimmed ? "opacity-25" : ""}`;
 
                   return (
                     <tr
                       key={`${row.end_date}_${row.strike_price}`}
-                      className={`border-b border-[#1B222F] hover:bg-[#1A2230] transition-colors whitespace-nowrap ${
-                        isAtmRow ? "bg-[#D99B26]/[0.09]" : ""
+                      className={`border-b border-[#1E293B]/60 hover:bg-[#141C2E]/75 transition-colors whitespace-nowrap ${
+                        isAtmRow ? "bg-[#F59E0B]/[0.09]" : ""
                       }`}
                     >
                       {/* Call side */}
@@ -905,16 +905,16 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectOption(row.call_ins_code!, row.call_symbol!)}
-                            className={`px-2 py-0.5 rounded font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            className={`px-2 py-0.5 rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                               isCallSelected
-                                ? "bg-[#26A69A] text-[#0B0E14]"
-                                : "bg-[#26A69A]/15 text-[#26A69A] hover:bg-[#26A69A]/25"
+                                ? "bg-[#00D294] text-[#040710]"
+                                : "bg-[#00D294]/15 text-[#00D294] hover:bg-[#00D294]/25"
                             }`}
                           >
                             {row.call_symbol}
                           </button>
                         ) : (
-                          <span className="text-[#636E7B]">—</span>
+                          <span className="text-[#64748B]">—</span>
                         )}
                       </td>
 
@@ -923,24 +923,24 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                           <td className={`py-1.5 px-1 ${callBg}`}>
                             {moneynessBadge(callMoneyness)}
                           </td>
-                          <td className={`py-1.5 px-1 text-[#D99B26] ${callBg}`}>
+                          <td className={`py-1.5 px-1 text-[#F59E0B] ${callBg}`}>
                             {formatCompactCount(row.call_oi ?? 0)}
                           </td>
-                          <td className={`py-1.5 px-1.5 text-[#E6EDF3] ${callBg}`}>
+                          <td className={`py-1.5 px-1.5 text-[#F8FAFC] ${callBg}`}>
                             {formatInt(row.call_volume)}
                           </td>
                           <td className={`py-1.5 px-1.5 ${callBg}`}>
-                            <div className="text-[#E6EDF3] font-medium">
+                            <div className="text-[#F8FAFC] font-medium">
                               {formatInt(row.call_last)}
                             </div>
                             <div className="text-[10px]">
                               {renderChangePct(row.call_change_pct)}
                             </div>
                           </td>
-                          <td className={`py-1.5 px-1.5 text-[#8B949E] ${callBg}`} dir="ltr">
-                            <span className="text-[#26A69A]">{formatInt(row.call_bid)}</span>
-                            <span className="text-[#636E7B] mx-0.5">/</span>
-                            <span className="text-[#EF5350]">{formatInt(row.call_ask)}</span>
+                          <td className={`py-1.5 px-1.5 text-[#90A1B9] ${callBg}`} dir="ltr">
+                            <span className="text-[#00D294]">{formatInt(row.call_bid)}</span>
+                            <span className="text-[#64748B] mx-0.5">/</span>
+                            <span className="text-[#FF667F]">{formatInt(row.call_ask)}</span>
                           </td>
                         </>
                       ) : (
@@ -948,22 +948,22 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                           Boolean(row.call_ins_code),
                           callPrice,
                           callAnalytics,
-                          "bg-[#26A69A]/[0.03]",
+                          "bg-[#00D294]/[0.03]",
                           callDimmed
                         )
                       )}
 
                       {/* Central Strike & Expiry Spine */}
                       <td
-                        className={`py-1.5 px-2 border-x border-[#232B39] font-bold ${
-                          isAtmRow ? "bg-[#D99B26]/20 text-[#D99B26]" : "bg-[#141A24] text-[#E6EDF3]"
+                        className={`py-1.5 px-2 border-x border-[#1E293B] font-bold ${
+                          isAtmRow ? "bg-[#F59E0B]/20 text-[#F59E0B]" : "bg-[#141C2E]/85 text-[#F8FAFC]"
                         }`}
                       >
                         {formatInt(row.strike_price)}
                       </td>
-                      <td className="py-1.5 px-1.5 bg-[#141A24] border-l border-[#232B39] text-[#8B949E]">
+                      <td className="py-1.5 px-1.5 bg-[#141C2E]/85 border-l border-[#1E293B] text-[#90A1B9]">
                         <bdi dir="ltr">{formatJalaliDate(row.end_date)}</bdi>{" "}
-                        <bdi dir="rtl" className="text-[#636E7B]">
+                        <bdi dir="rtl" className="text-[#64748B]">
                           ({row.dte} روز)
                         </bdi>
                       </td>
@@ -974,16 +974,16 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectOption(row.put_ins_code!, row.put_symbol!)}
-                            className={`px-2 py-0.5 rounded font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            className={`px-2 py-0.5 rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                               isPutSelected
-                                ? "bg-[#EF5350] text-white"
-                                : "bg-[#EF5350]/15 text-[#EF5350] hover:bg-[#EF5350]/25"
+                                ? "bg-[#FF667F] text-[#040710]"
+                                : "bg-[#FF667F]/15 text-[#FF667F] hover:bg-[#FF667F]/25"
                             }`}
                           >
                             {row.put_symbol}
                           </button>
                         ) : (
-                          <span className="text-[#636E7B]">—</span>
+                          <span className="text-[#64748B]">—</span>
                         )}
                       </td>
 
@@ -992,24 +992,24 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                           <td className={`py-1.5 px-1 ${putBg}`}>
                             {moneynessBadge(putMoneyness)}
                           </td>
-                          <td className={`py-1.5 px-1 text-[#D99B26] ${putBg}`}>
+                          <td className={`py-1.5 px-1 text-[#F59E0B] ${putBg}`}>
                             {formatCompactCount(row.put_oi ?? 0)}
                           </td>
-                          <td className={`py-1.5 px-1.5 text-[#E6EDF3] ${putBg}`}>
+                          <td className={`py-1.5 px-1.5 text-[#F8FAFC] ${putBg}`}>
                             {formatInt(row.put_volume)}
                           </td>
                           <td className={`py-1.5 px-1.5 ${putBg}`}>
-                            <div className="text-[#E6EDF3] font-medium">
+                            <div className="text-[#F8FAFC] font-medium">
                               {formatInt(row.put_last)}
                             </div>
                             <div className="text-[10px]">
                               {renderChangePct(row.put_change_pct)}
                             </div>
                           </td>
-                          <td className={`py-1.5 px-1.5 text-[#8B949E] ${putBg}`} dir="ltr">
-                            <span className="text-[#26A69A]">{formatInt(row.put_bid)}</span>
-                            <span className="text-[#636E7B] mx-0.5">/</span>
-                            <span className="text-[#EF5350]">{formatInt(row.put_ask)}</span>
+                          <td className={`py-1.5 px-1.5 text-[#90A1B9] ${putBg}`} dir="ltr">
+                            <span className="text-[#00D294]">{formatInt(row.put_bid)}</span>
+                            <span className="text-[#64748B] mx-0.5">/</span>
+                            <span className="text-[#FF667F]">{formatInt(row.put_ask)}</span>
                           </td>
                         </>
                       ) : (
@@ -1017,7 +1017,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                           Boolean(row.put_ins_code),
                           putPrice,
                           putAnalytics,
-                          "bg-[#EF5350]/[0.03]",
+                          "bg-[#FF667F]/[0.03]",
                           putDimmed
                         )
                       )}
