@@ -48,7 +48,7 @@ export const QualityDashboard: React.FC<QualityDashboardProps> = ({
   const anomalyCount = report.mismatched_days + report.missing_days;
 
   return (
-    <div className="bg-[#11161F] divide-y divide-[#232B39]">
+    <div className="bg-[#11161F] divide-y divide-[#232B39] min-w-0 max-w-full">
       {/* Header */}
       <div className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -122,7 +122,7 @@ export const QualityDashboard: React.FC<QualityDashboardProps> = ({
 
       {/* Clean Persian Table */}
       <div
-        className={`overflow-x-auto overflow-y-auto ${
+        className={`w-full max-w-full overflow-x-auto overflow-y-auto ${
           fullPage ? "max-h-[calc(100vh-280px)] min-h-[420px]" : "max-h-[420px]"
         }`}
       >

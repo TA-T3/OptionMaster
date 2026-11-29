@@ -688,7 +688,7 @@ export const App: React.FC = () => {
   const terminalHref = buildAppUrl("/", activeQuery);
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-[#E6EDF3] flex flex-col">
+    <div className="min-h-screen bg-[#0B0E14] text-[#E6EDF3] flex flex-col min-w-0 max-w-full">
       <MarketHeader
         overview={marketOverview}
         autoRefresh={autoRefresh}
@@ -960,8 +960,8 @@ export const App: React.FC = () => {
 
       {/* Route 2: "/screener" — Full-Page Market Screener */}
       {router.route === "/screener" && (
-        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1">
-          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
+        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
+          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden min-w-0 max-w-full">
             <MarketScreener
               fullPage
               items={screenerItems}
@@ -982,8 +982,8 @@ export const App: React.FC = () => {
 
       {/* Route 3: "/payoff" — Full-Page Strategy Payoff Simulator */}
       {router.route === "/payoff" && (
-        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1">
-          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
+        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
+          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden min-w-0 max-w-full">
             <PayoffSimulator
               fullPage
               uaSymbol={activeUaSymbol}
@@ -1008,8 +1008,8 @@ export const App: React.FC = () => {
 
       {/* Route 4: "/validation" — Full-Page Data Quality & Reconciliation */}
       {router.route === "/validation" && (
-        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1">
-          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
+        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
+          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden min-w-0 max-w-full">
             <QualityDashboard
               fullPage
               report={qualityReport}
