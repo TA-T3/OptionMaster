@@ -267,6 +267,109 @@ def create_app(
             "fetched_at_tehran": now_ir.isoformat(),
         }
 
+    def _flatten_chain_to_screener(
+        chain_rows: List[Dict[str, Any]],
+        ua_lookup: Dict[str, Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        items: List[Dict[str, Any]] = []
+        for row in chain_rows:
+            ua_code = str(row["ua_ins_code"])
+            ua_info = ua_lookup.get(ua_code, {})
+            ua_symbol = str(ua_info.get("symbol") or row.get("ua_symbol") or ua_code)
+            ua_price = float(row.get("underlying_price") or ua_info.get("latest_price") or 0.0)
+            ua_change_pct = float(row.get("underlying_change_pct") or ua_info.get("change_pct") or 0.0)
+
+            for side in ("call", "put"):
+                ins_code = row.get(f"{side}_ins_code")
+                if not ins_code:
+                    continue
+                last_price = float(row.get(f"{side}_last") or 0.0)
+                closing_price = float(row.get(f"{side}_close") or 0.0)
+                volume = float(row.get(f"{side}_volume") or 0.0)
+                raw_val = row.get(f"{side}_value")
+                contract_size = int(row.get("contract_size") or 1000)
+                if raw_val is not None and float(raw_val) > 0:
+                    value = float(raw_val)
+                else:
+                    ref_p = last_price if last_price > 0 else closing_price
+                    value = ref_p * volume * contract_size
+
+                items.append(
+                    {
+                        "ins_code": str(ins_code),
+                        "symbol": str(row.get(f"{side}_symbol") or ins_code),
+                        "option_type": side,
+                        "ua_ins_code": ua_code,
+                        "ua_symbol": ua_symbol,
+                        "ua_price": ua_price,
+                        "ua_change_pct": ua_change_pct,
+                        "strike_price": float(row.get("strike_price") or 0.0),
+                        "end_date": int(row.get("end_date") or 0),
+                        "dte": int(row.get("dte") or 0),
+                        "contract_size": contract_size,
+                        "last_price": last_price,
+                        "closing_price": closing_price,
+                        "change_pct": float(row.get(f"{side}_change_pct") or 0.0),
+                        "volume": volume,
+                        "trades": int(row.get(f"{side}_trades") or 0),
+                        "value": value,
+                        "open_interest": int(row.get(f"{side}_oi") or 0),
+                        "bid": float(row.get(f"{side}_bid") or 0.0),
+                        "ask": float(row.get(f"{side}_ask") or 0.0),
+                        "moneyness": row.get(f"{side}_moneyness"),
+                    }
+                )
+        items.sort(key=lambda r: (r["value"], r["volume"], r["open_interest"]), reverse=True)
+        return items
+
+    @application.get("/api/live/screener")
+    def get_live_screener() -> Dict[str, Any]:
+        """Return all active Call & Put option contracts across the market from cached watch data."""
+        _ensure_ready()
+        now_ir = datetime.now(IRAN_STANDARD_TZ)
+
+        if live_client is not None:
+            try:
+                omw = live_client.get_option_market_watch()
+                ua_lookup = {str(u["ins_code"]): u for u in omw["underlyings"]}
+                all_rows: List[Dict[str, Any]] = []
+                for chain_rows in omw["chains_by_ua"].values():
+                    all_rows.extend(chain_rows)
+                items = _flatten_chain_to_screener(all_rows, ua_lookup)
+                return {
+                    "data_source": "live",
+                    "underlyings_count": len(omw["underlyings"]),
+                    "count": len(items),
+                    "fetched_at_tehran": now_ir.isoformat(),
+                    "items": items,
+                }
+            except Exception:
+                ensure_seeded(cfg)
+
+        svc = OptionDiscoveryService(cfg)
+        underlyings = svc.list_instruments(instrument_type="underlying")
+        ua_lookup = {
+            u.ins_code: {"symbol": u.symbol, "latest_price": 0.0, "change_pct": 0.0}
+            for u in underlyings
+        }
+        all_rows = []
+        for u in underlyings:
+            all_rows.extend(
+                build_option_chain(
+                    settings=cfg,
+                    ua_ins_code=u.ins_code,
+                    include_expired=False,
+                )
+            )
+        items = _flatten_chain_to_screener(all_rows, ua_lookup)
+        return {
+            "data_source": "fixtures",
+            "underlyings_count": len(underlyings),
+            "count": len(items),
+            "fetched_at_tehran": now_ir.isoformat(),
+            "items": items,
+        }
+
     @application.get("/api/underlyings")
     def list_underlyings() -> Dict[str, Any]:
         _ensure_ready()

@@ -339,8 +339,23 @@ def test_live_tsetmc_client_and_fastapi_integration(tmp_path: Path) -> None:
     assert past_chain["count"] == 1
     assert past_chain["chain"][0]["call_last"] == 5500.0
 
-    # 6. Health endpoint
+    # 6. Health & Screener endpoints
     ref = AsgiTestClient(app).get("/api/health").json()
     assert ref["data_source"] == "live"
     assert ref["underlyings_count"] == 1
     assert ref["options_count"] == 2
+
+    screener_resp = client.get("/api/live/screener")
+    assert screener_resp.status_code == 200
+    screener = screener_resp.json()
+    assert screener["data_source"] == "live"
+    assert screener["underlyings_count"] == 1
+    assert screener["count"] == 2
+    assert len(screener["items"]) == 2
+    assert screener["items"][0]["value"] >= screener["items"][1]["value"]
+    assert {item["option_type"] for item in screener["items"]} == {"call", "put"}
+    for item in screener["items"]:
+        assert item["ua_symbol"] == "اهرم"
+        assert item["ua_price"] == 103000.0
+        assert item["strike_price"] == 100000.0
+        assert item["dte"] == 17
