@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 export interface MetricTooltipProps {
   /** Optional short title displayed at the top of the popover */
-  title?: string;
+  title?: React.ReactNode;
   /** Tooltip body (1-2 line explanation + concrete numerical example) */
   content: React.ReactNode;
   /** Trigger element (kept compact inline so layout height never shifts) */

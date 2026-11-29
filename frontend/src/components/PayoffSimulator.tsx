@@ -9,15 +9,21 @@ import {
 } from "../utils/optionAnalytics";
 import {
   computePayoffSummary,
+  computeStrategyGreeks,
+  DEFAULT_FEES,
+  generateGreeksCurve,
   generatePayoffCurve,
   LegInstrumentType,
   LegSide,
   StrategyLeg,
 } from "../utils/payoffCalculator";
 import { isPlainLeftClick } from "../utils/routerUtils";
+import { MetricTooltip } from "./MetricTooltip";
 import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
 import { RefreshIcon, XIcon } from "./ui/Icons";
+import { SegmentedControl, SegmentedItem } from "./ui/SegmentedControl";
 import { TerminalSelect, TerminalSelectOption } from "./ui/TerminalSelect";
+import { TerminalSwitch } from "./ui/TerminalSwitch";
 
 export interface ExternalPayoffStrategy {
   key: string;
@@ -60,6 +66,25 @@ interface ChainContractChoice {
 }
 
 type PresetId = "single" | "bull_call" | "bear_put" | "covered_call" | "straddle";
+type PayoffChartMode = "payoff" | "delta" | "gamma" | "theta" | "vega";
+
+const CHART_MODE_ITEMS: Array<SegmentedItem<PayoffChartMode>> = [
+  { value: "payoff", label: "سود و زیان" },
+  { value: "delta", label: "دلتا (Δ)" },
+  { value: "gamma", label: "گاما (Γ)" },
+  { value: "theta", label: "تتا (Θ)" },
+  { value: "vega", label: "وگا (ν)" },
+];
+
+const GREEK_SERIES_META: Record<
+  Exclude<PayoffChartMode, "payoff">,
+  { label: string; color: string; unitLabel: string }
+> = {
+  delta: { label: "منحنی دلتا (Δ)", color: "#00D294", unitLabel: "معادل قرارداد ۱,۰۰۰ سهمی" },
+  gamma: { label: "منحنی گاما (Γ)", color: "#2DD4BF", unitLabel: "تغییر دلتا به ازای ۱ ریال" },
+  theta: { label: "منحنی تتا (Θ)", color: "#FF667F", unitLabel: "ریال/روز" },
+  vega: { label: "منحنی وگا (ν)", color: "#818CF8", unitLabel: "ریال / 1% IV" },
+};
 
 function formatCompactSignedNum(val: number): string {
   if (!Number.isFinite(val) || Math.abs(val) < 1) return "0";
@@ -68,6 +93,32 @@ function formatCompactSignedNum(val: number): string {
   if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2)}B`;
   if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(1)}M`;
   return `${sign}${Math.round(abs).toLocaleString("en-US")}`;
+}
+
+function formatCompactUnsignedNum(val: number): string {
+  if (!Number.isFinite(val) || Math.abs(val) < 1) return "0";
+  const abs = Math.abs(val);
+  if (abs >= 1e9) return `${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${(abs / 1e6).toFixed(1)}M`;
+  return Math.round(abs).toLocaleString("en-US");
+}
+
+function formatSignedDecimal(val: number, decimals = 2): string {
+  if (!Number.isFinite(val) || Math.abs(val) < Math.pow(10, -(decimals + 1))) {
+    return (0).toFixed(decimals);
+  }
+  const sign = val > 0 ? "+" : "-";
+  return `${sign}${Math.abs(val).toFixed(decimals)}`;
+}
+
+function formatGreekAxisTick(val: number, mode: Exclude<PayoffChartMode, "payoff">): string {
+  if (mode === "delta") {
+    return Math.abs(val) < 1e-4 ? "0" : formatSignedDecimal(val, 2);
+  }
+  if (mode === "gamma") {
+    return Math.abs(val) < 1e-6 ? "0" : formatSignedDecimal(val, 4);
+  }
+  return formatAxisPnl(val);
 }
 
 function formatAxisPnl(val: number): string {
@@ -287,6 +338,8 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
   );
   const [daysElapsed, setDaysElapsed] = useState<number>(0);
   const [ivShiftPct, setIvShiftPct] = useState<number>(0);
+  const [includeFees, setIncludeFees] = useState<boolean>(true);
+  const [chartMode, setChartMode] = useState<PayoffChartMode>("payoff");
   const [hoverPrice, setHoverPrice] = useState<number | null>(null);
   const lastSyncedKeyRef = useRef<string>("");
   const appliedExternalKeyRef = useRef<string>(externalStrategy?.key || "");
@@ -556,9 +609,10 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
         scenarioSpot,
         daysElapsed,
         ivShiftDecimal,
-        riskFreeRate
+        riskFreeRate,
+        { includeFees, fees: DEFAULT_FEES }
       ),
-    [legs, effectiveSpot, scenarioSpot, daysElapsed, ivShiftDecimal, riskFreeRate]
+    [legs, effectiveSpot, scenarioSpot, daysElapsed, ivShiftDecimal, riskFreeRate, includeFees]
   );
 
   const curve = useMemo(
@@ -569,8 +623,21 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
         daysElapsed,
         ivShiftDecimal,
         riskFreeRate,
-        120
+        120,
+        { includeFees, fees: DEFAULT_FEES }
       ),
+    [legs, effectiveSpot, daysElapsed, ivShiftDecimal, riskFreeRate, includeFees]
+  );
+
+  const scenarioGreeks = useMemo(
+    () =>
+      computeStrategyGreeks(legs, scenarioSpot, daysElapsed, ivShiftDecimal, riskFreeRate),
+    [legs, scenarioSpot, daysElapsed, ivShiftDecimal, riskFreeRate]
+  );
+
+  const greeksCurve = useMemo(
+    () =>
+      generateGreeksCurve(legs, effectiveSpot, daysElapsed, ivShiftDecimal, riskFreeRate, 120),
     [legs, effectiveSpot, daysElapsed, ivShiftDecimal, riskFreeRate]
   );
 
@@ -640,6 +707,70 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
     };
   }, [curve, plotW, plotH]);
 
+  const greekChartModel = useMemo(() => {
+    if (chartMode === "payoff" || greeksCurve.length === 0) return null;
+    const minPrice = greeksCurve[0].price;
+    const maxPrice = greeksCurve[greeksCurve.length - 1].price;
+    const priceSpan = Math.max(1, maxPrice - minPrice);
+
+    const getVal = (pt: typeof greeksCurve[number]): number => {
+      if (chartMode === "delta") return pt.netDelta;
+      if (chartMode === "gamma") return pt.netGamma;
+      if (chartMode === "theta") return pt.netThetaPerDay;
+      return pt.netVegaPer1Pct;
+    };
+
+    const minFloorSpan =
+      chartMode === "delta" ? 0.1 : chartMode === "gamma" ? 0.0005 : 1000;
+
+    let minY = 0;
+    let maxY = 0;
+    for (const pt of greeksCurve) {
+      const v = getVal(pt);
+      if (v < minY) minY = v;
+      if (v > maxY) maxY = v;
+    }
+    const ySpanRaw = Math.max(minFloorSpan, maxY - minY);
+    minY -= ySpanRaw * 0.14;
+    maxY += ySpanRaw * 0.14;
+    if (minY > 0) minY = -ySpanRaw * 0.08;
+    if (maxY < 0) maxY = ySpanRaw * 0.08;
+    const ySpan = Math.max(1e-6, maxY - minY);
+
+    const toX = (p: number) => padL + ((p - minPrice) / priceSpan) * plotW;
+    const toY = (v: number) => padT + ((maxY - v) / ySpan) * plotH;
+    const zeroY = toY(0);
+
+    const pathPoints = greeksCurve.map(
+      (pt) => `${toX(pt.price).toFixed(1)},${toY(getVal(pt)).toFixed(1)}`
+    );
+    const linePath = `M ${pathPoints.join(" L ")}`;
+    const areaPath = `${linePath} L ${toX(maxPrice).toFixed(1)},${zeroY.toFixed(1)} L ${toX(minPrice).toFixed(1)},${zeroY.toFixed(1)} Z`;
+
+    const yTicks = [maxY, maxY / 2, 0, minY / 2, minY].filter((v, idx, arr) =>
+      idx === 0 ? true : Math.abs(v - arr[idx - 1]) > ySpan * 0.08
+    );
+    const xTicks = Array.from({ length: 6 }, (_, i) => minPrice + (priceSpan * i) / 5);
+
+    return {
+      mode: chartMode,
+      meta: GREEK_SERIES_META[chartMode],
+      getVal,
+      minPrice,
+      maxPrice,
+      priceSpan,
+      minY,
+      maxY,
+      zeroY,
+      toX,
+      toY,
+      linePath,
+      areaPath,
+      yTicks,
+      xTicks,
+    };
+  }, [chartMode, greeksCurve, plotW, plotH]);
+
   const inspectedPrice = hoverPrice ?? scenarioSpot;
   const inspectedPoint = useMemo(() => {
     if (!curve.length) return null;
@@ -655,14 +786,29 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
     return nearest;
   }, [curve, inspectedPrice]);
 
+  const inspectedGreekPoint = useMemo(() => {
+    if (!greeksCurve.length) return null;
+    let nearest = greeksCurve[0];
+    let bestDist = Math.abs(greeksCurve[0].price - inspectedPrice);
+    for (const pt of greeksCurve) {
+      const d = Math.abs(pt.price - inspectedPrice);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = pt;
+      }
+    }
+    return nearest;
+  }, [greeksCurve, inspectedPrice]);
+
   const handleSvgPointer = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!chartModel) return;
+    const activeDomain = greekChartModel ?? chartModel;
+    if (!activeDomain) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
     const relX = ((e.clientX - rect.left) / rect.width) * svgW;
     const clampedX = Math.min(padL + plotW, Math.max(padL, relX));
     const ratio = (clampedX - padL) / plotW;
-    const p = chartModel.minPrice + ratio * chartModel.priceSpan;
+    const p = activeDomain.minPrice + ratio * activeDomain.priceSpan;
     setHoverPrice(p);
   };
 
@@ -768,7 +914,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
         </div>
       )}
 
-      {/* Top Toolbar: Quick Presets & Sync Button */}
+      {/* Top Toolbar: Quick Presets, Fee Switch & Sync Button */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#1E293B]/85">
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="text-[#90A1B9] ml-1">الگوهای آماده:</span>
@@ -789,19 +935,59 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => applyPreset("single")}
-          data-testid="sync-current-option-btn"
-          className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#00D294]/10 hover:bg-[#00D294]/[0.18] text-[#2CE6AE] border border-[#00D294]/35 rounded-md text-[11px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
-        >
-          <RefreshIcon className="w-3.5 h-3.5 text-[#00D294]" />
-          <span>همگام‌سازی با قرارداد فعلی</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <TerminalSwitch
+              checked={includeFees}
+              onChange={setIncludeFees}
+              label="لحاظ کردن کارمزد معاملاتی"
+              id={`fee-switch-${uid}`}
+            />
+            <MetricTooltip
+              title="کارمزد معاملات اختیار و سهام پایه"
+              content={
+                <div className="space-y-1">
+                  <div>
+                    نرخ رسمی کارمزد ورود بورس تهران: خرید/فروش اختیار معامله{" "}
+                    <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
+                      0.103%
+                    </bdi>{" "}
+                    و خرید سهام پایه{" "}
+                    <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
+                      0.3712%
+                    </bdi>{" "}
+                    (همسان با اسکنر استراتژی).
+                  </div>
+                  <div className="text-[#90A1B9] text-[10.5px] pt-0.5 border-t border-[#1E293B]">
+                    کارمزد ورود فعلی استراتژی:{" "}
+                    <bdi dir="ltr" className="text-[#F59E0B] font-semibold">
+                      {formatInt(Math.round(summary.totalEntryFee))}
+                    </bdi>{" "}
+                    ریال {includeFees ? "(اعمال شده)" : "(غیرفعال)"}
+                  </div>
+                </div>
+              }
+            >
+              <span className="text-[10.5px] text-[#90A1B9] underline decoration-dotted underline-offset-[3px] decoration-current/40 whitespace-nowrap">
+                جزئیات کارمزد
+              </span>
+            </MetricTooltip>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => applyPreset("single")}
+            data-testid="sync-current-option-btn"
+            className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#00D294]/10 hover:bg-[#00D294]/[0.18] text-[#2CE6AE] border border-[#00D294]/35 rounded-md text-[11px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+          >
+            <RefreshIcon className="w-3.5 h-3.5 text-[#00D294]" />
+            <span>همگام‌سازی با قرارداد فعلی</span>
+          </button>
+        </div>
       </div>
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[11px] t-num">
+      {/* KPI Row (6 Cards including TSE Initial & Maintenance Margin) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px] t-num">
         <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2">
           <div className="text-[#90A1B9] text-[10.5px]">حداکثر سود</div>
           <div className="mt-0.5 font-bold text-[12.5px] text-[#00D294]">
@@ -882,7 +1068,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
           )}
         </div>
 
-        <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2 col-span-2 sm:col-span-1">
+        <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2">
           <div className="text-[#90A1B9] text-[10.5px]">خالص پرمیوم</div>
           <div
             className={`mt-0.5 font-bold text-[12.5px] ${
@@ -897,36 +1083,281 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               ({summary.netPremium >= 0 ? "دریافتی" : "پرداختی"})
             </span>
           </div>
-          {summary.hasShortOption && (
-            <div className="text-[10px] text-[#F59E0B] mt-0.5">
-              موقعیت فروش نیازمند وجه تضمین است
+          <div className="text-[10px] text-[#90A1B9] mt-0.5">
+            {includeFees ? (
+              <span>
+                کارمزد ورود:{" "}
+                <bdi dir="ltr" className="text-[#CBD5E1]">
+                  {formatCompactUnsignedNum(Math.round(summary.totalEntryFee))}
+                </bdi>{" "}
+                ریال
+              </span>
+            ) : (
+              <span>بدون کارمزد</span>
+            )}
+          </div>
+        </div>
+
+        <div
+          data-testid="payoff-margin-card"
+          className="bg-[#080C17] border border-[#1E293B]/85 rounded-md px-3 py-2"
+        >
+          <div className="text-[#90A1B9] text-[10.5px] flex items-center justify-between gap-1">
+            <MetricTooltip
+              title="وجه تضمین رسمی بورس تهران"
+              content={
+                <div className="space-y-1">
+                  <div>
+                    فرمول پایه هر قرارداد فروش بدون پوشش:{" "}
+                    <bdi dir="ltr" className="text-[#F59E0B] font-medium">
+                      max(0.20×S - L, 0.10×K) × 1,000
+                    </bdi>{" "}
+                    که <bdi dir="ltr">L</bdi> مبلغ خارج از سود است و حداقل تضمین برابر{" "}
+                    <bdi dir="ltr" className="text-[#CBD5E1] font-medium">
+                      70%
+                    </bdi>{" "}
+                    وجه تضمین اولیه محاسبه می‌شود.
+                  </div>
+                  <div className="text-[#90A1B9] text-[10.5px] pt-0.5 border-t border-[#1E293B]">
+                    در کاور کال (پوشش با سهم) و اسپردهای صعودی/نزولی هم‌نوع، تضمین نقدی صفر یا به سقف زیان محدود می‌شود.
+                  </div>
+                </div>
+              }
+            >
+              <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">
+                وجه تضمین اولیه
+              </span>
+            </MetricTooltip>
+          </div>
+          <div
+            className={`mt-0.5 font-bold text-[12.5px] ${
+              summary.margin.initialMargin > 0 ? "text-[#F59E0B]" : "text-[#00D294]"
+            }`}
+          >
+            {summary.margin.initialMargin > 0 ? (
+              <span className="inline-flex items-center gap-1">
+                <bdi dir="ltr">{formatCompactUnsignedNum(summary.margin.initialMargin)}</bdi>
+                <span className="text-[11px] font-medium">ریال</span>
+              </span>
+            ) : summary.margin.hasShortOption ? (
+              <span>پوشش‌دار / 0 ریال</span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <bdi dir="ltr">0</bdi>
+                <span className="text-[11px] font-medium">ریال</span>
+              </span>
+            )}
+          </div>
+          <div className="text-[10px] text-[#90A1B9] mt-0.5 space-y-0.5">
+            {summary.margin.initialMargin > 0 ? (
+              <div>
+                حداقل تضمین:{" "}
+                <bdi dir="ltr" className="text-[#CBD5E1]">
+                  {formatCompactUnsignedNum(summary.margin.maintenanceMargin)}
+                </bdi>{" "}
+                ریال
+              </div>
+            ) : (
+              <div className="text-[#00D294]/90 truncate">{summary.margin.coveredStatus}</div>
+            )}
+            <div>
+              سرمایه درگیر:{" "}
+              <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
+                {formatCompactUnsignedNum(summary.totalRequiredCapital)}
+              </bdi>{" "}
+              ریال
             </div>
-          )}
+          </div>
+        </div>
+      </div>
+
+      {/* Net Strategy Greeks Strip */}
+      <div
+        data-testid="payoff-greeks-strip"
+        className="px-3 py-2 rounded-lg bg-[#080C17] border border-[#1E293B] text-[11.5px] t-num flex flex-wrap items-center gap-x-5 gap-y-2 min-w-0 max-w-full"
+      >
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
+          <MetricTooltip
+            title="دلتای خالص استراتژی (Δ)"
+            content={
+              <>
+                مجموع حساسیت کل استراتژی به تغییر{" "}
+                <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
+                  1
+                </bdi>{" "}
+                ریال سهم پایه بر حسب معادل قرارداد{" "}
+                <bdi dir="ltr">1,000</bdi> سهمی؛ با رشد{" "}
+                <bdi dir="ltr" className="text-[#00D294] font-medium">
+                  +100
+                </bdi>{" "}
+                ریالی قیمت پایه، ارزش استراتژی حدود{" "}
+                <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
+                  {formatInt(Math.round(scenarioGreeks.netDelta * 100 * 1000))}
+                </bdi>{" "}
+                ریال تغییر می‌کند.
+              </>
+            }
+          >
+            <span className="text-[#90A1B9] text-[11px] underline decoration-dotted underline-offset-[3px] decoration-current/40">
+              دلتا (<bdi dir="ltr">Δ</bdi>):
+            </span>
+          </MetricTooltip>
+          <bdi
+            dir="ltr"
+            className={`font-semibold ${
+              scenarioGreeks.netDelta >= 0 ? "text-[#00D294]" : "text-[#FF667F]"
+            }`}
+          >
+            {formatSignedDecimal(scenarioGreeks.netDelta, 2)}
+          </bdi>
+        </div>
+
+        <span className="hidden md:inline-block h-3.5 w-px bg-[#1E293B]" aria-hidden="true" />
+
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
+          <MetricTooltip
+            title="گامای خالص استراتژی (Γ)"
+            content={
+              <>
+                نرخ تغییر دلتای کل استراتژی به ازای نوسان سهم پایه؛ با{" "}
+                <bdi dir="ltr" className="text-[#2DD4BF] font-medium">
+                  +100
+                </bdi>{" "}
+                ریال رشد قیمت پایه، دلتای استراتژی به اندازه{" "}
+                <bdi dir="ltr" className="text-[#2DD4BF] font-semibold">
+                  {formatSignedDecimal(scenarioGreeks.netGamma * 100, 3)}
+                </bdi>{" "}
+                تغییر می‌کند.
+              </>
+            }
+          >
+            <span className="text-[#90A1B9] text-[11px] underline decoration-dotted underline-offset-[3px] decoration-current/40">
+              گاما (<bdi dir="ltr">Γ</bdi>):
+            </span>
+          </MetricTooltip>
+          <bdi dir="ltr" className="font-semibold text-[#2DD4BF]">
+            {formatSignedDecimal(scenarioGreeks.netGamma, 4)}
+          </bdi>
+        </div>
+
+        <span className="hidden md:inline-block h-3.5 w-px bg-[#1E293B]" aria-hidden="true" />
+
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
+          <MetricTooltip
+            title="تتای روزانه استراتژی (Θ)"
+            content={
+              <>
+                با گذشت هر{" "}
+                <bdi dir="ltr" className="text-[#F8FAFC] font-medium">
+                  1
+                </bdi>{" "}
+                روز و ثابت ماندن قیمت پایه، ارزش این استراتژی حدود{" "}
+                <bdi
+                  dir="ltr"
+                  className={`font-semibold ${
+                    scenarioGreeks.netThetaPerDay >= 0 ? "text-[#00D294]" : "text-[#FF667F]"
+                  }`}
+                >
+                  {formatInt(Math.round(scenarioGreeks.netThetaPerDay))}
+                </bdi>{" "}
+                ریال تغییر می‌کند.
+              </>
+            }
+          >
+            <span className="text-[#90A1B9] text-[11px] underline decoration-dotted underline-offset-[3px] decoration-current/40">
+              تتای روزانه (<bdi dir="ltr">Θ</bdi>):
+            </span>
+          </MetricTooltip>
+          <span
+            className={`font-semibold inline-flex items-center gap-1 ${
+              scenarioGreeks.netThetaPerDay >= 0 ? "text-[#00D294]" : "text-[#FF667F]"
+            }`}
+          >
+            <bdi dir="ltr">{formatCompactSignedNum(Math.round(scenarioGreeks.netThetaPerDay))}</bdi>
+            <span className="text-[10.5px] font-normal text-[#90A1B9]">ریال/روز</span>
+          </span>
+        </div>
+
+        <span className="hidden md:inline-block h-3.5 w-px bg-[#1E293B]" aria-hidden="true" />
+
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
+          <MetricTooltip
+            title="وگای خالص استراتژی (ν)"
+            content={
+              <>
+                حساسیت ارزش کل استراتژی به نوسان ضمنی (<bdi dir="ltr">IV</bdi>)؛ با هر{" "}
+                <bdi dir="ltr" className="text-[#818CF8] font-medium">
+                  +1%
+                </bdi>{" "}
+                افزایش نوسان ضمنی بازار، ارزش این استراتژی حدود{" "}
+                <bdi dir="ltr" className="text-[#818CF8] font-semibold">
+                  {formatInt(Math.round(scenarioGreeks.netVegaPer1Pct))}
+                </bdi>{" "}
+                ریال تغییر می‌کند.
+              </>
+            }
+          >
+            <span className="text-[#90A1B9] text-[11px] underline decoration-dotted underline-offset-[3px] decoration-current/40">
+              وگا (<bdi dir="ltr">ν</bdi>):
+            </span>
+          </MetricTooltip>
+          <span className="font-semibold text-[#818CF8] inline-flex items-center gap-1">
+            <bdi dir="ltr">{formatCompactSignedNum(Math.round(scenarioGreeks.netVegaPer1Pct))}</bdi>
+            <span className="text-[10.5px] font-normal text-[#90A1B9]">
+              ریال / <bdi dir="ltr">1% IV</bdi>
+            </span>
+          </span>
         </div>
       </div>
 
       {/* Interactive SVG Chart + Scenario Sliders */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
         {/* SVG Chart Card */}
-        <div className="xl:col-span-8 bg-[#0A0F1C] border border-[#1E293B]/85 rounded-lg p-2.5 flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
-                <span className="w-3 h-0.5 bg-[#00D294] inline-block" />
-                <span>سود و زیان در سررسید</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
-                <span className="w-3 h-0.5 border-t-2 border-dashed border-[#38BDF8] inline-block" />
-                <span>منحنی قبل از سررسید (T+{daysElapsed})</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[#90A1B9]">
-                <span className="w-2 h-2 rounded-full bg-[#F59E0B] inline-block" />
-                <span>نقطه سربه‌سر</span>
-              </span>
+        <div className="xl:col-span-8 bg-[#0A0F1C] border border-[#1E293B]/85 rounded-lg p-2.5 flex flex-col justify-between min-w-0 max-w-full">
+          <div className="space-y-2 mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <SegmentedControl
+                value={chartMode}
+                items={CHART_MODE_ITEMS}
+                onChange={setChartMode}
+                ariaLabel="انتخاب نمودار سود و زیان یا منحنی یونانی‌ها"
+              />
+
+              {chartMode === "payoff" ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
+                    <span className="w-3 h-0.5 bg-[#00D294] inline-block" />
+                    <span>سود و زیان در سررسید</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
+                    <span className="w-3 h-0.5 border-t-2 border-dashed border-[#38BDF8] inline-block" />
+                    <span>منحنی قبل از سررسید (T+{daysElapsed})</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[#90A1B9]">
+                    <span className="w-2 h-2 rounded-full bg-[#F59E0B] inline-block" />
+                    <span>نقطه سربه‌سر</span>
+                  </span>
+                </div>
+              ) : (
+                greekChartModel && (
+                  <div className="flex flex-wrap items-center gap-2 text-[#CBD5E1]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="w-3 h-0.5 inline-block"
+                        style={{ backgroundColor: greekChartModel.meta.color }}
+                      />
+                      <span>{greekChartModel.meta.label}</span>
+                    </span>
+                    <span className="text-[10.5px] text-[#90A1B9]">
+                      ({greekChartModel.meta.unitLabel})
+                    </span>
+                  </div>
+                )
+              )}
             </div>
 
             {/* Live Crosshair / Scenario Readout Pill */}
-            {inspectedPoint && (
+            {chartMode === "payoff" && inspectedPoint && (
               <div
                 data-testid="payoff-crosshair-readout"
                 className="flex flex-wrap items-center gap-2.5 px-2 py-1 rounded-md bg-[#141C2E] border border-[#283548] text-[10.5px] t-num"
@@ -972,9 +1403,52 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 </span>
               </div>
             )}
+
+            {chartMode !== "payoff" && greekChartModel && inspectedGreekPoint && (
+              <div
+                data-testid="payoff-crosshair-readout"
+                className="flex flex-wrap items-center gap-2.5 px-2 py-1 rounded-md bg-[#141C2E] border border-[#283548] text-[10.5px] t-num"
+              >
+                <span className="inline-flex items-center gap-1">
+                  <span>پایه فرضی:</span>
+                  <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
+                    {formatInt(inspectedGreekPoint.price)}
+                  </bdi>
+                  <bdi dir="ltr" className="text-[#90A1B9]">
+                    (
+                    {formatSignedPct(
+                      effectiveSpot > 0
+                        ? ((inspectedGreekPoint.price - effectiveSpot) / effectiveSpot) * 100
+                        : 0,
+                      1
+                    )}
+                    )
+                  </bdi>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span>{greekChartModel.meta.label}:</span>
+                  <bdi
+                    dir="ltr"
+                    className="font-semibold"
+                    style={{ color: greekChartModel.meta.color }}
+                  >
+                    {chartMode === "delta"
+                      ? formatSignedDecimal(inspectedGreekPoint.netDelta, 3)
+                      : chartMode === "gamma"
+                      ? formatSignedDecimal(inspectedGreekPoint.netGamma, 4)
+                      : chartMode === "theta"
+                      ? formatCompactSignedNum(Math.round(inspectedGreekPoint.netThetaPerDay))
+                      : formatCompactSignedNum(Math.round(inspectedGreekPoint.netVegaPer1Pct))}
+                  </bdi>
+                  {(chartMode === "theta" || chartMode === "vega") && (
+                    <span className="text-[#90A1B9]">{greekChartModel.meta.unitLabel}</span>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
 
-          {chartModel && (
+          {chartMode === "payoff" && chartModel && (
             <svg
               viewBox={`0 0 ${svgW} ${svgH}`}
               style={{ fontFamily: "'Vazirmatn FD', 'Vazirmatn', sans-serif" }}
@@ -1162,6 +1636,134 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                     cy={chartModel.toY(inspectedPoint.scenarioPnl)}
                     r={4}
                     fill="#38BDF8"
+                    stroke="#0A0F1C"
+                    strokeWidth={1.5}
+                  />
+                </g>
+              )}
+            </svg>
+          )}
+
+          {chartMode !== "payoff" && greekChartModel && (
+            <svg
+              viewBox={`0 0 ${svgW} ${svgH}`}
+              style={{ fontFamily: "'Vazirmatn FD', 'Vazirmatn', sans-serif" }}
+              className="w-full h-auto select-none touch-none cursor-crosshair"
+              data-testid="payoff-svg-chart"
+              onPointerMove={handleSvgPointer}
+              onPointerDown={handleSvgPointer}
+              onPointerLeave={() => setHoverPrice(null)}
+            >
+              {/* Gridlines + Y-axis labels */}
+              {greekChartModel.yTicks.map((val, i) => {
+                const y = greekChartModel.toY(val);
+                const isZero = Math.abs(val) < 1e-6;
+                return (
+                  <g key={i}>
+                    <line
+                      x1={padL}
+                      y1={y}
+                      x2={svgW - padR}
+                      y2={y}
+                      stroke={isZero ? "#334155" : "#1E293B"}
+                      strokeWidth={isZero ? 1.2 : 1}
+                    />
+                    <text
+                      x={padL - 6}
+                      y={y + 3.5}
+                      textAnchor="end"
+                      fill={isZero ? "#CBD5E1" : "#90A1B9"}
+                      fontSize="10"
+                      direction="ltr"
+                    >
+                      {formatGreekAxisTick(val, greekChartModel.mode)}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* X-axis ticks */}
+              {greekChartModel.xTicks.map((p, i) => {
+                const x = greekChartModel.toX(p);
+                return (
+                  <g key={i}>
+                    <line
+                      x1={x}
+                      y1={padT}
+                      x2={x}
+                      y2={padT + plotH}
+                      stroke="#1E293B"
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={x}
+                      y={svgH - 8}
+                      textAnchor={i === greekChartModel.xTicks.length - 1 ? "end" : "middle"}
+                      fill="#90A1B9"
+                      fontSize="10"
+                      direction="ltr"
+                    >
+                      {formatInt(p)}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Area fill + Greek Curve */}
+              <path
+                d={greekChartModel.areaPath}
+                fill={greekChartModel.meta.color}
+                fillOpacity={0.14}
+              />
+              <path
+                d={greekChartModel.linePath}
+                fill="none"
+                stroke={greekChartModel.meta.color}
+                strokeWidth={2.2}
+              />
+
+              {/* Current spot vertical reference */}
+              {effectiveSpot >= greekChartModel.minPrice &&
+                effectiveSpot <= greekChartModel.maxPrice && (
+                  <g>
+                    <line
+                      x1={greekChartModel.toX(effectiveSpot)}
+                      y1={padT}
+                      x2={greekChartModel.toX(effectiveSpot)}
+                      y2={padT + plotH}
+                      stroke="#818CF8"
+                      strokeOpacity={0.75}
+                      strokeDasharray="3 3"
+                    />
+                    <text
+                      x={greekChartModel.toX(effectiveSpot)}
+                      y={padT + 10}
+                      textAnchor="middle"
+                      fill="#94A3B8"
+                      fontSize="9.5"
+                    >
+                      S={formatInt(effectiveSpot)}
+                    </text>
+                  </g>
+                )}
+
+              {/* Crosshair guide & active Greek dot */}
+              {inspectedGreekPoint && (
+                <g>
+                  <line
+                    x1={greekChartModel.toX(inspectedGreekPoint.price)}
+                    y1={padT}
+                    x2={greekChartModel.toX(inspectedGreekPoint.price)}
+                    y2={padT + plotH}
+                    stroke="#CBD5E1"
+                    strokeOpacity={0.55}
+                    strokeDasharray="2 2"
+                  />
+                  <circle
+                    cx={greekChartModel.toX(inspectedGreekPoint.price)}
+                    cy={greekChartModel.toY(greekChartModel.getVal(inspectedGreekPoint))}
+                    r={4.5}
+                    fill={greekChartModel.meta.color}
                     stroke="#0A0F1C"
                     strokeWidth={1.5}
                   />

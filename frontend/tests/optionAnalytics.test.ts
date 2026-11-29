@@ -33,6 +33,11 @@ test("Black-Scholes matches classic reference and Put-Call parity", () => {
   assert.ok(Math.abs(put.price - 5.57352602) < 1e-3);
   assert.ok(Math.abs(call.delta - 0.63683065) < 1e-4);
   assert.ok(Math.abs(call.delta - put.delta - 1) < 1e-6);
+  assert.ok(Math.abs(call.gamma - 0.018762) < 1e-5);
+  assert.ok(Math.abs(call.gamma - put.gamma) < 1e-12);
+  assert.ok(Math.abs(call.vegaPer1Pct - 0.37524) < 1e-4);
+  assert.ok(Math.abs(call.vegaPer1Pct - call.vega / 100) < 1e-12);
+  assert.ok(Math.abs(put.vegaPer1Pct - call.vegaPer1Pct) < 1e-12);
   assert.ok(call.thetaPerDay < 0);
 
   // Put-call parity at TSE rate r=0.30

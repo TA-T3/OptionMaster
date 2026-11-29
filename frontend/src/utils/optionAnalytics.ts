@@ -54,8 +54,10 @@ export interface HistoricalVolatilityResult {
 export interface BlackScholesOutput {
   price: number;
   delta: number;
+  gamma: number;
   thetaPerDay: number;
   vega: number;
+  vegaPer1Pct: number;
 }
 
 export const DEFAULT_RISK_FREE_RATE = 0.3;
@@ -290,7 +292,11 @@ export function blackScholes(
   const nd2 = normCdf(d2);
   const pdfD1 = normPdf(d1);
 
-  const vega = spot * pdfD1 * sqrtT;
+  const gammaRaw = pdfD1 / (spot * volSqrtT);
+  const gamma = Number.isFinite(gammaRaw) && gammaRaw >= 0 ? gammaRaw : 0;
+  const vegaRaw = spot * pdfD1 * sqrtT;
+  const vega = Number.isFinite(vegaRaw) && vegaRaw >= 0 ? vegaRaw : 0;
+  const vegaPer1Pct = vega / 100;
   const timeDecayTerm = -(spot * pdfD1 * volatility) / (2 * sqrtT);
 
   if (type === "call") {
@@ -300,8 +306,10 @@ export function blackScholes(
     return {
       price: Math.max(0, price),
       delta,
+      gamma,
       thetaPerDay: thetaAnnual / 365,
       vega,
+      vegaPer1Pct,
     };
   }
 
@@ -313,8 +321,10 @@ export function blackScholes(
   return {
     price: Math.max(0, price),
     delta,
+    gamma,
     thetaPerDay: thetaAnnual / 365,
     vega,
+    vegaPer1Pct,
   };
 }
 

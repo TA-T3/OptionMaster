@@ -4,24 +4,15 @@ import {
   DEFAULT_HIST_VOLATILITY,
   DEFAULT_RISK_FREE_RATE,
 } from "./optionAnalytics.ts";
-import type { StrategyLeg } from "./payoffCalculator.ts";
+import {
+  DEFAULT_FEES,
+  type StrategyFees,
+  type StrategyLeg,
+} from "./payoffCalculator.ts";
+
+export { DEFAULT_FEES, type StrategyFees };
 
 export type StrategyType = "covered_call" | "bull_call" | "bear_put" | "conversion";
-
-export interface StrategyFees {
-  /** Option buy/sell commission rate (0.103%) */
-  optionTradeFee: number;
-  /** Underlying equity buy commission rate (0.3712%; lower for ETFs/funds) */
-  stockBuyFee: number;
-  /** Settlement / exercise fee rate at expiration (0.05%) */
-  exerciseFee: number;
-}
-
-export const DEFAULT_FEES: StrategyFees = {
-  optionTradeFee: 0.00103,
-  stockBuyFee: 0.003712,
-  exerciseFee: 0.0005,
-};
 
 export interface ScannerLegDisplay {
   side: "long" | "short";

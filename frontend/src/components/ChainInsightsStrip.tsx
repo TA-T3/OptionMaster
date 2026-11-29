@@ -118,7 +118,11 @@ export const ChainInsightsStrip: React.FC<ChainInsightsStripProps> = ({
       {/* 3) Expected Move (±1σ) */}
       <div className="flex flex-wrap items-center gap-1.5">
         <MetricTooltip
-          title="حرکت مورد انتظار تا سررسید (±1σ)"
+          title={
+            <>
+              حرکت مورد انتظار تا سررسید (<bdi dir="ltr">±1σ</bdi>)
+            </>
+          }
           content={
             <div className="space-y-1">
               <div>
