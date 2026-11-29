@@ -1,110 +1,158 @@
 import React from "react";
 import { QualityReport } from "../types";
+import { formatInt, formatJalaliDate } from "../utils/formatters";
 
 interface QualityDashboardProps {
   report: QualityReport | null;
 }
 
+const INST_TYPE_FA: Record<string, string> = {
+  underlying: "دارایی پایه",
+  call: "اختیار خرید",
+  put: "اختیار فروش",
+};
+
+const STATUS_FA: Record<string, { label: string; style: string }> = {
+  MATCH: {
+    label: "منطبق",
+    style: "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35",
+  },
+  MISMATCH: {
+    label: "مغایرت",
+    style: "bg-[#EF5350]/15 text-[#EF5350] border-[#EF5350]/35",
+  },
+  MISSING_TICKS: {
+    label: "کسری تیک",
+    style: "bg-[#D99B26]/15 text-[#D99B26] border-[#D99B26]/35",
+  },
+};
+
 export const QualityDashboard: React.FC<QualityDashboardProps> = ({ report }) => {
   if (!report) {
     return (
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-400">
-        در حال بارگذاری گزارش کنترل کیفیت و تطبیق داده‌ها...
+      <div className="p-6 text-[12px] text-[#8B949E] text-center">
+        در حال دریافت گزارش اعتبارسنجی معاملات...
       </div>
     );
   }
 
+  const anomalyCount = report.mismatched_days + report.missing_days;
+
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+    <div className="bg-[#11161F] divide-y divide-[#232B39]">
+      {/* Header */}
+      <div className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-100">
-            گزارش اعتبارسنجی و تطبیق داده‌های تیک با آمار رسمی روزانه (Stage 4 Reconciliation)
+          <h3 className="text-[13px] font-semibold text-[#E6EDF3]">
+            اعتبارسنجی و تطبیق داده‌های معاملاتی
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
-            تطبیق تعداد معاملات معتبر (`canceled == 0`) با `zTotTran` و حجم معاملات با `qTotTran5J`
+          <p className="text-[11px] text-[#8B949E] mt-0.5">
+            تطبیق تعداد و حجم معاملات معتبر ثبت‌شده با آمار رسمی پایان روز بورس تهران
           </p>
         </div>
+
         <div
-          className={`px-3 py-1 rounded-full text-xs font-bold ${
+          className={`px-2.5 py-1 rounded text-[11px] font-semibold border t-num ${
             report.meets_98_pct_target
-              ? "bg-emerald-900/80 text-emerald-300 border border-emerald-700"
-              : "bg-rose-900/80 text-rose-300 border border-rose-700"
+              ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35"
+              : "bg-[#EF5350]/15 text-[#EF5350] border-[#EF5350]/35"
           }`}
         >
-          نرخ تطبیق: {report.match_rate_pct}% (هدف پذیرش ≥ 98%)
+          نرخ تطبیق: {report.match_rate_pct}% (هدف: حداقل 98%)
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 text-center">
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3">
-          <div className="text-xs text-slate-400">کل روزهای معاملاتی</div>
-          <div className="text-lg font-bold font-mono text-slate-100 mt-1">
-            {report.total_traded_days}
+      {/* 4 Flat Hairline KPI Cells */}
+      <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#232B39] text-center t-num">
+        <div className="py-2.5 px-3">
+          <div className="text-[11px] text-[#8B949E]">کل جلسات معاملاتی</div>
+          <div className="text-[16px] font-bold text-[#E6EDF3] mt-0.5">
+            {formatInt(report.total_traded_days)}
           </div>
         </div>
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3">
-          <div className="text-xs text-slate-400">روزهای منطبق (MATCH)</div>
-          <div className="text-lg font-bold font-mono text-emerald-400 mt-1">
-            {report.matched_days}
+        <div className="py-2.5 px-3">
+          <div className="text-[11px] text-[#8B949E]">جلسات منطبق</div>
+          <div className="text-[16px] font-bold text-[#26A69A] mt-0.5">
+            {formatInt(report.matched_days)}
           </div>
         </div>
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3">
-          <div className="text-xs text-slate-400">عدم تطبیق / کسری</div>
-          <div className="text-lg font-bold font-mono text-amber-400 mt-1">
-            {report.mismatched_days + report.missing_days}
+        <div className="py-2.5 px-3">
+          <div className="text-[11px] text-[#8B949E]">مغایرت یا کسری</div>
+          <div
+            className={`text-[16px] font-bold mt-0.5 ${
+              anomalyCount === 0 ? "text-[#26A69A]" : "text-[#EF5350]"
+            }`}
+          >
+            {formatInt(anomalyCount)}
           </div>
         </div>
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3">
-          <div className="text-xs text-slate-400">معاملات ابطال‌شده (`canceled=1`)</div>
-          <div className="text-lg font-bold font-mono text-sky-400 mt-1">
-            {report.canceled_trades_count}
+        <div className="py-2.5 px-3">
+          <div className="text-[11px] text-[#8B949E]">معاملات ابطال‌شده</div>
+          <div className="text-[16px] font-bold text-[#3B82F6] mt-0.5">
+            {formatInt(report.canceled_trades_count)}
           </div>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs text-center border-collapse">
-          <thead>
-            <tr className="bg-slate-950 text-slate-400 border-b border-slate-800">
-              <th className="py-2 px-2">نماد</th>
-              <th className="py-2 px-2">کد ابزار (insCode)</th>
-              <th className="py-2 px-2">تاریخ (dEven)</th>
-              <th className="py-2 px-2">تعداد روزانه (zTotTran)</th>
-              <th className="py-2 px-2">تیک معتبر</th>
-              <th className="py-2 px-2">تیک باطل‌شده</th>
-              <th className="py-2 px-2">حجم روزانه (qTotTran5J)</th>
-              <th className="py-2 px-2">حجم تیک معتبر</th>
-              <th className="py-2 px-2">وضعیت</th>
+      {/* Clean Persian Table */}
+      <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+        <table className="w-full text-[11.5px] text-center border-collapse t-num">
+          <thead className="sticky top-0 z-10">
+            <tr className="bg-[#161C27] text-[#8B949E] border-b border-[#232B39] whitespace-nowrap">
+              <th className="py-2 px-2 font-medium">نماد</th>
+              <th className="py-2 px-2 font-medium">نوع</th>
+              <th className="py-2 px-2 font-medium">تاریخ</th>
+              <th className="py-2 px-2 font-medium">تعداد رسمی</th>
+              <th className="py-2 px-2 font-medium">تعداد ثبت‌شده</th>
+              <th className="py-2 px-2 font-medium">ابطال‌شده</th>
+              <th className="py-2 px-2 font-medium">حجم رسمی</th>
+              <th className="py-2 px-2 font-medium">حجم ثبت‌شده</th>
+              <th className="py-2 px-2 font-medium">وضعیت</th>
             </tr>
           </thead>
           <tbody>
-            {report.rows.map((r) => (
-              <tr
-                key={`${r.ins_code}_${r.d_even}`}
-                className="border-b border-slate-800/60 hover:bg-slate-800/30"
-              >
-                <td className="py-1.5 px-2 font-semibold text-slate-200">{r.symbol}</td>
-                <td className="py-1.5 px-2 font-mono text-slate-400">{r.ins_code}</td>
-                <td className="py-1.5 px-2 font-mono">{r.d_even}</td>
-                <td className="py-1.5 px-2 font-mono">{r.daily_trade_count}</td>
-                <td className="py-1.5 px-2 font-mono text-emerald-400">{r.tick_valid_count}</td>
-                <td className="py-1.5 px-2 font-mono text-amber-400">{r.tick_canceled_count}</td>
-                <td className="py-1.5 px-2 font-mono">{r.daily_volume.toLocaleString()}</td>
-                <td className="py-1.5 px-2 font-mono">{r.tick_valid_volume.toLocaleString()}</td>
-                <td className="py-1.5 px-2">
-                  <span
-                    className={`px-2 py-0.5 rounded font-mono text-[11px] ${
-                      r.status === "MATCH"
-                        ? "bg-emerald-950 text-emerald-300 border border-emerald-700"
-                        : "bg-rose-950 text-rose-300 border border-rose-700"
-                    }`}
-                  >
-                    {r.status}
-                  </span>
+            {report.rows.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="py-6 text-[#636E7B]">
+                  هنوز جلسه‌ای برای تطبیق ثبت نشده است
                 </td>
               </tr>
-            ))}
+            ) : (
+              report.rows.map((r) => {
+                const st = STATUS_FA[r.status] || {
+                  label: r.status,
+                  style: "bg-[#1C2331] text-[#8B949E] border-[#2B3548]",
+                };
+                return (
+                  <tr
+                    key={`${r.ins_code}_${r.d_even}`}
+                    className="border-b border-[#1B222F] hover:bg-[#1A2230] whitespace-nowrap"
+                  >
+                    <td className="py-1.5 px-2 font-semibold text-[#E6EDF3]" title={r.ins_code}>
+                      {r.symbol}
+                    </td>
+                    <td className="py-1.5 px-2 text-[#8B949E]">
+                      {INST_TYPE_FA[r.instrument_type] || r.instrument_type}
+                    </td>
+                    <td className="py-1.5 px-2 text-[#CBD5E1]">{formatJalaliDate(r.d_even)}</td>
+                    <td className="py-1.5 px-2">{formatInt(r.daily_trade_count)}</td>
+                    <td className="py-1.5 px-2 text-[#26A69A]">{formatInt(r.tick_valid_count)}</td>
+                    <td className="py-1.5 px-2 text-[#D99B26]">
+                      {formatInt(r.tick_canceled_count)}
+                    </td>
+                    <td className="py-1.5 px-2">{formatInt(r.daily_volume)}</td>
+                    <td className="py-1.5 px-2">{formatInt(r.tick_valid_volume)}</td>
+                    <td className="py-1.5 px-2">
+                      <span
+                        className={`px-2 py-0.5 rounded border text-[10.5px] font-medium ${st.style}`}
+                      >
+                        {st.label}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

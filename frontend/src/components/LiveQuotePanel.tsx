@@ -1,0 +1,352 @@
+import React from "react";
+import { InstrumentLiveSnapshot } from "../types";
+import {
+  formatCompactCount,
+  formatHeven,
+  formatInt,
+  formatJalaliDate,
+  formatRange,
+  formatSignedDelta,
+  formatSignedPct,
+  formatValueRials,
+} from "../utils/formatters";
+
+interface LiveQuotePanelProps {
+  snapshot: InstrumentLiveSnapshot | null;
+  fallbackTitle: string;
+  accent?: "accent" | "bull";
+  loading?: boolean;
+  isUpdating?: boolean;
+}
+
+function renderSignedChange(change: number, pct: number) {
+  const color =
+    change > 0 ? "text-[#26A69A]" : change < 0 ? "text-[#EF5350]" : "text-[#8B949E]";
+  return (
+    <bdi dir="ltr" className={`inline-block text-[11px] font-medium t-num ${color}`}>
+      {formatSignedDelta(change)} ({formatSignedPct(pct)})
+    </bdi>
+  );
+}
+
+export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
+  snapshot,
+  fallbackTitle,
+  accent = "accent",
+  loading = false,
+  isUpdating = false,
+}) => {
+  if (!snapshot) {
+    return (
+      <section className="bg-[#11161F] border border-[#232B39] rounded-md px-3.5 py-4 text-[12px] text-[#8B949E] flex items-center justify-between">
+        <h2 className="text-[14px] font-semibold text-[#E6EDF3]">{fallbackTitle}</h2>
+        <span>{loading ? "در حال دریافت تابلوی زنده..." : "تابلو در دسترس نیست"}</span>
+      </section>
+    );
+  }
+
+  const maxDepthVol = Math.max(
+    1,
+    ...snapshot.best_limits.flatMap((b) => [b.bid_vol || 0, b.ask_vol || 0])
+  );
+
+  const ct = snapshot.client_type;
+  const totalBuyVol = (ct.buy_i_volume || 0) + (ct.buy_n_volume || 0);
+  const totalSellVol = (ct.sell_i_volume || 0) + (ct.sell_n_volume || 0);
+  const buyIPct = totalBuyVol > 0 ? (ct.buy_i_volume / totalBuyVol) * 100 : 50;
+  const sellIPct = totalSellVol > 0 ? (ct.sell_i_volume / totalSellVol) * 100 : 50;
+
+  const opt = snapshot.option_info;
+  const valFormatted = formatValueRials(snapshot.value);
+  const topBorder =
+    accent === "bull" ? "border-t-2 border-t-[#26A69A]" : "border-t-2 border-t-[#3B82F6]";
+
+  return (
+    <section
+      className={`relative bg-[#11161F] border border-[#232B39] ${topBorder} rounded-md overflow-hidden divide-y divide-[#232B39] transition-opacity duration-150 ${
+        isUpdating ? "opacity-80" : "opacity-100"
+      }`}
+    >
+      {isUpdating && (
+        <div
+          aria-hidden="true"
+          className="absolute top-0 inset-x-0 h-[2px] bg-[#3B82F6]/80 animate-pulse z-20"
+        />
+      )}
+
+      {/* Row 1: Symbol Header */}
+      <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-[#141A24]">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <h2
+            className="text-[15px] font-bold text-[#E6EDF3] whitespace-nowrap"
+            title={`شناسه نماد: ${snapshot.ins_code}`}
+          >
+            {snapshot.symbol}
+          </h2>
+          <span className="px-1.5 py-0.5 text-[10.5px] font-medium rounded bg-[#26A69A]/15 text-[#26A69A] border border-[#26A69A]/30 whitespace-nowrap">
+            {snapshot.state_title || "مجاز"}
+          </span>
+          {opt && (
+            <span
+              className={`px-1.5 py-0.5 text-[10.5px] font-medium rounded border whitespace-nowrap ${
+                opt.option_type === "call"
+                  ? "bg-[#26A69A]/10 text-[#26A69A] border-[#26A69A]/30"
+                  : "bg-[#EF5350]/10 text-[#EF5350] border-[#EF5350]/30"
+              }`}
+            >
+              {opt.option_type === "call" ? "اختیار خرید" : "اختیار فروش"}
+            </span>
+          )}
+          <span className="text-[11px] text-[#8B949E] truncate">
+            {snapshot.full_name}
+            {snapshot.sector ? ` • ${snapshot.sector}` : ""}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 text-[11px] text-[#8B949E] t-num whitespace-nowrap">
+          {!snapshot.is_today_active && snapshot.last_trade_date > 0 && (
+            <span className="px-1.5 py-0.5 rounded bg-[#D99B26]/10 text-[#D99B26] border border-[#D99B26]/30 text-[10.5px]">
+              جلسه {formatJalaliDate(snapshot.last_trade_date)}
+            </span>
+          )}
+          <span>
+            زمان:{" "}
+            <bdi dir="ltr" className="text-[#E6EDF3]">
+              {formatHeven(snapshot.last_heven)}
+            </bdi>
+          </span>
+        </div>
+      </div>
+
+      {/* Row 2: 4-Column Flat KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[#232B39] text-[11.5px]">
+        <div className="px-3 py-2 flex flex-col items-start gap-0.5">
+          <div className="text-[#8B949E] text-[10.5px]">آخرین معامله</div>
+          <div className="font-bold text-[15px] text-[#E6EDF3] t-num leading-tight">
+            {formatInt(snapshot.last_price)}
+          </div>
+          {renderSignedChange(snapshot.last_change, snapshot.last_change_pct)}
+        </div>
+
+        <div className="px-3 py-2 flex flex-col items-start gap-0.5">
+          <div className="text-[#8B949E] text-[10.5px]">قیمت پایانی</div>
+          <div className="font-bold text-[15px] text-[#E6EDF3] t-num leading-tight">
+            {formatInt(snapshot.closing_price)}
+          </div>
+          {renderSignedChange(snapshot.close_change, snapshot.close_change_pct)}
+        </div>
+
+        <div className="px-3 py-2 flex flex-col items-start gap-0.5">
+          <div className="text-[#8B949E] text-[10.5px]">مرجع و بازه روز</div>
+          <div className="text-[#E6EDF3] font-medium t-num text-[11px] flex flex-wrap items-center gap-x-1.5">
+            <span>
+              دیروز: <strong className="font-semibold">{formatInt(snapshot.price_yesterday)}</strong>
+            </span>
+            <span className="text-[#636E7B]">·</span>
+            <span>
+              اولین: <strong className="font-semibold">{formatInt(snapshot.price_first)}</strong>
+            </span>
+          </div>
+          <div className="text-[10.5px] text-[#8B949E] t-num">
+            بازه:{" "}
+            <bdi dir="ltr" className="inline-block text-[#CBD5E1]">
+              {formatRange(snapshot.price_min, snapshot.price_max)}
+            </bdi>
+          </div>
+        </div>
+
+        <div className="px-3 py-2 flex flex-col items-start gap-0.5">
+          <div className="text-[#8B949E] text-[10.5px]">معاملات / حجم / ارزش</div>
+          <div className="text-[#E6EDF3] font-medium t-num flex items-center gap-1.5 whitespace-nowrap">
+            <span>{formatInt(snapshot.trades_count)} معامله</span>
+            <span className="text-[#232B39]">|</span>
+            <span title={`${formatInt(snapshot.volume)} سهم/قرارداد`}>
+              {formatCompactCount(snapshot.volume)}
+            </span>
+          </div>
+          <div className="text-[10.5px] text-[#3B82F6] font-medium t-num whitespace-nowrap">
+            <bdi dir="ltr" className="inline-block">
+              {valFormatted.num}
+            </bdi>{" "}
+            <span>{valFormatted.unit}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 3: Compact Metadata Strip */}
+      <div className="px-3 py-1.5 bg-[#0E131B] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-[#8B949E] t-num">
+        <span>
+          آستانه مجاز:{" "}
+          <bdi dir="ltr" className="inline-block text-[#E6EDF3]">
+            {formatRange(snapshot.threshold_min, snapshot.threshold_max)}
+          </bdi>
+        </span>
+        {opt ? (
+          <>
+            <span>
+              اعمال: <span className="text-[#3B82F6] font-semibold">{formatInt(opt.strike_price)}</span>
+            </span>
+            <span>
+              سررسید: <span className="text-[#E6EDF3]">{formatJalaliDate(opt.end_date)}</span>{" "}
+              <span className="text-[#8B949E]">({opt.dte} روز)</span>
+            </span>
+            <span>
+              موقعیت باز:{" "}
+              <span className="text-[#D99B26] font-semibold">{formatInt(opt.open_interest)}</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span>
+                ذاتی: <span className="text-[#26A69A] font-medium">{formatInt(opt.intrinsic_value)}</span>
+              </span>
+              <span className="text-[#636E7B]">·</span>
+              <span>
+                زمانی: <span className="text-[#E6EDF3] font-medium">{formatInt(opt.time_value)}</span>
+              </span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span>
+              بازه هفته:{" "}
+              <bdi dir="ltr" className="inline-block text-[#E6EDF3]">
+                {formatRange(snapshot.min_week, snapshot.max_week)}
+              </bdi>
+            </span>
+            <span>
+              میانگین حجم ماه:{" "}
+              <span className="text-[#E6EDF3]">{formatCompactCount(snapshot.avg_volume_month)}</span>
+            </span>
+          </>
+        )}
+      </div>
+
+      {/* Row 4: Split 5-Level Order Book + Real/Legal */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x xl:divide-x-reverse divide-[#232B39]">
+        {/* Order Book */}
+        <div className="xl:col-span-7 p-2.5 overflow-x-auto">
+          <div className="text-[11px] font-semibold text-[#8B949E] mb-1.5">
+            صف خرید و فروش (5 مظنه)
+          </div>
+          <table className="w-full text-[11px] text-center border-collapse t-num">
+            <thead>
+              <tr className="text-[#8B949E] border-b border-[#232B39] bg-[#0E131B]">
+                <th className="py-1 px-1 font-medium">تعداد</th>
+                <th className="py-1 px-1 font-medium">حجم</th>
+                <th className="py-1 px-1 font-semibold text-[#26A69A]">خرید</th>
+                <th className="py-1 px-1 font-semibold text-[#EF5350]">فروش</th>
+                <th className="py-1 px-1 font-medium">حجم</th>
+                <th className="py-1 px-1 font-medium">تعداد</th>
+              </tr>
+            </thead>
+            <tbody>
+              {snapshot.best_limits.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-4 text-[#636E7B]">
+                    سفارش فعالی ثبت نشده است
+                  </td>
+                </tr>
+              ) : (
+                snapshot.best_limits.map((row) => {
+                  const bidPct = Math.min(100, Math.round(((row.bid_vol || 0) / maxDepthVol) * 100));
+                  const askPct = Math.min(100, Math.round(((row.ask_vol || 0) / maxDepthVol) * 100));
+                  return (
+                    <tr key={row.number} className="border-b border-[#19212E] last:border-b-0">
+                      <td className="py-1 px-1 text-[#8B949E]">{row.bid_count || "—"}</td>
+                      <td
+                        className="py-1 px-1 text-[#E6EDF3]"
+                        style={{
+                          background: `linear-gradient(to left, rgba(38, 166, 154, 0.25) ${bidPct}%, transparent ${bidPct}%)`,
+                        }}
+                      >
+                        {row.bid_vol > 0 ? formatInt(row.bid_vol) : "—"}
+                      </td>
+                      <td className="py-1 px-1 font-semibold text-[#26A69A]">
+                        {row.bid_price > 0 ? formatInt(row.bid_price) : "—"}
+                      </td>
+                      <td className="py-1 px-1 font-semibold text-[#EF5350]">
+                        {row.ask_price > 0 ? formatInt(row.ask_price) : "—"}
+                      </td>
+                      <td
+                        className="py-1 px-1 text-[#E6EDF3]"
+                        style={{
+                          background: `linear-gradient(to right, rgba(239, 83, 80, 0.25) ${askPct}%, transparent ${askPct}%)`,
+                        }}
+                      >
+                        {row.ask_vol > 0 ? formatInt(row.ask_vol) : "—"}
+                      </td>
+                      <td className="py-1 px-1 text-[#8B949E]">{row.ask_count || "—"}</td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Real vs Legal Flow */}
+        <div className="xl:col-span-5 p-2.5 flex flex-col justify-between text-[11px] bg-[#0E131B]/50">
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-semibold text-[#8B949E]">حقیقی / حقوقی</span>
+            {ct.is_historical_fallback && ct.rec_date && (
+              <span className="text-[10.5px] text-[#8B949E] t-num">
+                جلسه {formatJalaliDate(ct.rec_date)}
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <div className="flex justify-between gap-1.5 text-[#8B949E] mb-1 t-num">
+                <span>
+                  خرید حقیقی{" "}
+                  <strong className="text-[#26A69A] font-semibold">{buyIPct.toFixed(1)}%</strong>{" "}
+                  ({formatInt(ct.buy_i_count)} نفر)
+                </span>
+                <span>
+                  حقوقی{" "}
+                  <strong className="text-[#3B82F6] font-semibold">
+                    {(100 - buyIPct).toFixed(1)}%
+                  </strong>{" "}
+                  ({formatInt(ct.buy_n_count)} کد)
+                </span>
+              </div>
+              <div className="w-full h-2.5 bg-[#161C27] rounded-sm overflow-hidden flex">
+                <div className="bg-[#26A69A] h-full" style={{ width: `${buyIPct}%` }} />
+                <div className="bg-[#3B82F6] h-full" style={{ width: `${100 - buyIPct}%` }} />
+              </div>
+              <div className="flex justify-between t-num text-[10.5px] text-[#8B949E] mt-1">
+                <span title={formatInt(ct.buy_i_volume)}>{formatCompactCount(ct.buy_i_volume)}</span>
+                <span title={formatInt(ct.buy_n_volume)}>{formatCompactCount(ct.buy_n_volume)}</span>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between gap-1.5 text-[#8B949E] mb-1 t-num">
+                <span>
+                  فروش حقیقی{" "}
+                  <strong className="text-[#EF5350] font-semibold">{sellIPct.toFixed(1)}%</strong>{" "}
+                  ({formatInt(ct.sell_i_count)} نفر)
+                </span>
+                <span>
+                  حقوقی{" "}
+                  <strong className="text-[#D99B26] font-semibold">
+                    {(100 - sellIPct).toFixed(1)}%
+                  </strong>{" "}
+                  ({formatInt(ct.sell_n_count)} کد)
+                </span>
+              </div>
+              <div className="w-full h-2.5 bg-[#161C27] rounded-sm overflow-hidden flex">
+                <div className="bg-[#EF5350] h-full" style={{ width: `${sellIPct}%` }} />
+                <div className="bg-[#D99B26] h-full" style={{ width: `${100 - sellIPct}%` }} />
+              </div>
+              <div className="flex justify-between t-num text-[10.5px] text-[#8B949E] mt-1">
+                <span title={formatInt(ct.sell_i_volume)}>{formatCompactCount(ct.sell_i_volume)}</span>
+                <span title={formatInt(ct.sell_n_volume)}>{formatCompactCount(ct.sell_n_volume)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
