@@ -1,0 +1,99 @@
+import React from "react";
+import { AppRoute, buildAppUrl, isPlainLeftClick, RouteQuery } from "../utils/routerUtils";
+
+interface AppNavbarProps {
+  currentRoute: AppRoute;
+  activeQuery: RouteQuery;
+  onNavigate: (route: AppRoute, query?: RouteQuery) => void;
+  screenerCount?: number;
+  matchRatePct?: number;
+  meetsTarget?: boolean;
+}
+
+interface NavItemConfig {
+  route: AppRoute;
+  label: string;
+  query?: RouteQuery;
+  badge?: string | number;
+  badgeTone?: "default" | "bull" | "warn";
+}
+
+export const AppNavbar: React.FC<AppNavbarProps> = ({
+  currentRoute,
+  activeQuery,
+  onNavigate,
+  screenerCount,
+  matchRatePct,
+  meetsTarget = true,
+}) => {
+  const items: NavItemConfig[] = [
+    {
+      route: "/",
+      label: "ترمینال زنده",
+      query: activeQuery,
+    },
+    {
+      route: "/screener",
+      label: "دیده‌بان کل بازار",
+      badge: screenerCount && screenerCount > 0 ? screenerCount : undefined,
+    },
+    {
+      route: "/payoff",
+      label: "شبیه‌ساز سود و زیان",
+      query: activeQuery,
+    },
+    {
+      route: "/validation",
+      label: "اعتبارسنجی داده‌ها",
+      badge: matchRatePct !== undefined ? `${matchRatePct}%` : undefined,
+      badgeTone: meetsTarget ? "bull" : "warn",
+    },
+  ];
+
+  return (
+    <nav
+      aria-label="ناوبری اصلی"
+      data-testid="app-navbar"
+      className="inline-flex max-w-full overflow-x-auto flex-nowrap items-center bg-[#0B0E14] border border-[#232B39] rounded p-0.5 gap-0.5"
+    >
+      {items.map((item) => {
+        const active = currentRoute === item.route;
+        const href = buildAppUrl(item.route, item.query);
+        const badgeCls = active
+          ? "bg-[#0B0E14]/55 text-[#F8FAFC] border-[#0B0E14]/75 font-semibold"
+          : item.badgeTone === "bull"
+          ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/30"
+          : item.badgeTone === "warn"
+          ? "bg-[#EF5350]/15 text-[#EF5350] border-[#EF5350]/30"
+          : "bg-[#161C27] text-[#8B949E] border-[#232B39]";
+
+        return (
+          <a
+            key={item.route}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            data-testid={`nav-link-${item.route === "/" ? "terminal" : item.route.slice(1)}`}
+            onClick={(e) => {
+              if (isPlainLeftClick(e)) {
+                e.preventDefault();
+                onNavigate(item.route, item.query ?? {});
+              }
+            }}
+            className={`min-h-[40px] md:min-h-0 md:h-7 px-2.5 shrink-0 rounded-[3px] text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+              active
+                ? "bg-[#3B82F6] text-white"
+                : "text-[#CBD5E1] hover:text-white hover:bg-[#161C27]"
+            }`}
+          >
+            <span>{item.label}</span>
+            {item.badge !== undefined && (
+              <span className={`px-1.5 py-0 text-[10px] rounded border t-num ${badgeCls}`}>
+                <bdi dir="ltr">{item.badge}</bdi>
+              </span>
+            )}
+          </a>
+        );
+      })}
+    </nav>
+  );
+};

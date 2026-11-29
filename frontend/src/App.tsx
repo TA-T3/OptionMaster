@@ -21,6 +21,7 @@ import { ChevronDownIcon } from "./components/ui/Icons";
 import { SegmentedControl, SegmentedItem } from "./components/ui/SegmentedControl";
 import { TerminalSelect, TerminalSelectOption } from "./components/ui/TerminalSelect";
 import { TerminalSwitch } from "./components/ui/TerminalSwitch";
+import { useAppRouter } from "./hooks/useAppRouter";
 import {
   InstrumentLiveSnapshot,
   MarketOverview,
@@ -39,9 +40,16 @@ import {
   OptionAnalyticsSettings,
   saveAnalyticsSettings,
 } from "./utils/optionAnalytics";
+import {
+  AppRoute,
+  buildAppUrl,
+  matchOptionParam,
+  matchUnderlyingParam,
+  RouteQuery,
+} from "./utils/routerUtils";
 
 type Timeframe = "1m" | "5m" | "15m" | "1h" | "1d";
-type LowerTab = "chain" | "screener" | "payoff" | "ticks" | "quality";
+type TerminalLowerTab = "chain" | "ticks";
 
 const TIMEFRAME_ITEMS: Array<SegmentedItem<Timeframe>> = [
   { value: "1m", label: "1د" },
@@ -83,13 +91,18 @@ function pickMostLiquidOption(chain: OptionChainRow[]): { insCode: string; symbo
 }
 
 export const App: React.FC = () => {
+  const router = useAppRouter();
+  const isTerminalRoute = router.route === "/";
+  const needsQuoteAndChain = router.route === "/" || router.route === "/payoff";
+  const needsDailyHv = router.route !== "/validation";
+
   const [marketOverview, setMarketOverview] = useState<MarketOverview | null>(null);
   const [underlyings, setUnderlyings] = useState<UnderlyingAsset[]>([]);
   const [selectedUa, setSelectedUa] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<number | undefined>(undefined);
   const [timeframe, setTimeframe] = useState<Timeframe>("1m");
   const [includeExpired, setIncludeExpired] = useState<boolean>(true);
-  const [activeLowerTab, setActiveLowerTab] = useState<LowerTab>("chain");
+  const [activeLowerTab, setActiveLowerTab] = useState<TerminalLowerTab>("chain");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
 
   const [chainData, setChainData] = useState<OptionChainResponse | null>(null);
@@ -135,16 +148,38 @@ export const App: React.FC = () => {
 
   const selectedOptionRef = useRef(selectedOption);
   selectedOptionRef.current = selectedOption;
-  const activeLowerTabRef = useRef<LowerTab>(activeLowerTab);
-  activeLowerTabRef.current = activeLowerTab;
+  const routeRef = useRef<AppRoute>(router.route);
+  routeRef.current = router.route;
   const uaCandleSeqRef = useRef<number>(0);
   const optCandleSeqRef = useRef<number>(0);
   const pollAbortRef = useRef<AbortController | null>(null);
 
+  // Pending URL deep-link targets (?u=...&o=...) preserved until async lists resolve
+  const pendingUrlUaRef = useRef<string | undefined>(router.query.u);
+  const pendingUrlOptRef = useRef<string | undefined>(router.query.o);
+  const urlSyncReadyRef = useRef<boolean>(!router.query.u && !router.query.o);
+
   const isAbortErr = (err: unknown): boolean =>
     err instanceof DOMException && err.name === "AbortError";
 
-  // Initial load: market overview + underlyings + quality report
+  const activeUaSymbol = useMemo(() => {
+    const fromList = underlyings.find((u) => u.ins_code === selectedUa)?.symbol;
+    if (fromList) return fromList;
+    if (chainData && chainData.ua_ins_code === selectedUa) return chainData.symbol;
+    if (uaLive && uaLive.ins_code === selectedUa) return uaLive.symbol;
+    return "";
+  }, [underlyings, selectedUa, chainData, uaLive]);
+
+  const activeQuery = useMemo<RouteQuery>(() => {
+    const q: RouteQuery = {};
+    if (activeUaSymbol) q.u = activeUaSymbol;
+    else if (pendingUrlUaRef.current) q.u = pendingUrlUaRef.current;
+    if (selectedOption.symbol) q.o = selectedOption.symbol;
+    else if (pendingUrlOptRef.current) q.o = pendingUrlOptRef.current;
+    return q;
+  }, [activeUaSymbol, selectedOption.symbol]);
+
+  // Initial load: market overview + underlyings (deep-link aware) + quality report
   useEffect(() => {
     const controller = new AbortController();
     fetchMarketOverview(controller.signal)
@@ -160,7 +195,14 @@ export const App: React.FC = () => {
       .then((list) => {
         setUnderlyings(list);
         if (list.length > 0) {
-          setSelectedUa((prev) => prev || list[0].ins_code);
+          const urlUa = pendingUrlUaRef.current;
+          pendingUrlUaRef.current = undefined;
+          const matched = matchUnderlyingParam(list, urlUa);
+          if (matched) {
+            setSelectedUa(matched.ins_code);
+          } else {
+            setSelectedUa((prev) => prev || list[0].ins_code);
+          }
         }
       })
       .catch((err) => {
@@ -176,15 +218,62 @@ export const App: React.FC = () => {
     return () => controller.abort();
   }, []);
 
-  // Load option chain + underlying live quote whenever selectedUa/selectedDate/includeExpired changes
+  // Re-apply URL query params cleanly when user hits Browser Back / Forward
   useEffect(() => {
-    if (!selectedUa) return;
+    if (router.popstateTick === 0) return;
+    const targetU = router.query.u;
+    const targetO = router.query.o;
+
+    if (targetU && underlyings.length > 0) {
+      const matchedUa = matchUnderlyingParam(underlyings, targetU);
+      if (matchedUa && matchedUa.ins_code !== selectedUa) {
+        urlSyncReadyRef.current = false;
+        pendingUrlOptRef.current = targetO;
+        setSelectedUa(matchedUa.ins_code);
+        return;
+      }
+    }
+    if (targetO && chainData) {
+      const matchedOpt = matchOptionParam(chainData.chain, targetO);
+      if (matchedOpt && matchedOpt.insCode !== selectedOptionRef.current.insCode) {
+        selectedOptionRef.current = matchedOpt;
+        setSelectedOption(matchedOpt);
+      }
+    }
+  }, [router.popstateTick, router.query.u, router.query.o, underlyings, selectedUa, chainData]);
+
+  // Keep URL (?u=...&o=...) synchronized via replaceState without adding browser history noise
+  useEffect(() => {
+    if (!urlSyncReadyRef.current) return;
+    if (router.route !== "/" && router.route !== "/payoff") return;
+    if (!activeUaSymbol) return;
+    router.syncQuery({
+      u: activeUaSymbol,
+      o: selectedOption.symbol || undefined,
+    });
+  }, [router.route, router.syncQuery, activeUaSymbol, selectedOption.symbol]);
+
+  // Load option chain + underlying live quote when on "/" or "/payoff"
+  useEffect(() => {
+    if (!selectedUa || !needsQuoteAndChain) return;
     const controller = new AbortController();
     setUaQuoteLoading(true);
 
     fetchOptionChain(selectedUa, selectedDate, includeExpired, controller.signal)
       .then((res) => {
         setChainData(res);
+
+        const urlOpt = pendingUrlOptRef.current;
+        if (urlOpt) {
+          pendingUrlOptRef.current = undefined;
+          const matchedOpt = matchOptionParam(res.chain, urlOpt);
+          if (matchedOpt) {
+            selectedOptionRef.current = matchedOpt;
+            setSelectedOption(matchedOpt);
+            urlSyncReadyRef.current = true;
+            return;
+          }
+        }
 
         const curCode = selectedOptionRef.current.insCode;
         const stillInChain =
@@ -193,14 +282,17 @@ export const App: React.FC = () => {
         if (!stillInChain) {
           const picked = pickMostLiquidOption(res.chain);
           if (picked) {
+            selectedOptionRef.current = picked;
             setSelectedOption(picked);
           } else {
+            selectedOptionRef.current = { insCode: "", symbol: "" };
             setSelectedOption({ insCode: "", symbol: "" });
             setOptLive(null);
             setOptionCandles([]);
             setMatchedTicks([]);
           }
         }
+        urlSyncReadyRef.current = true;
       })
       .catch((err) => {
         if (!isAbortErr(err)) console.error(err);
@@ -219,11 +311,11 @@ export const App: React.FC = () => {
       });
 
     return () => controller.abort();
-  }, [selectedUa, selectedDate, includeExpired]);
+  }, [selectedUa, selectedDate, includeExpired, needsQuoteAndChain]);
 
-  // Underlying candles (sequence-guarded against concurrent polling)
+  // Underlying candles — ONLY fetched on "/" (stopped on /screener, /payoff, /validation)
   useEffect(() => {
-    if (!selectedUa) return;
+    if (!selectedUa || !isTerminalRoute) return;
     pollAbortRef.current?.abort();
     const seq = ++uaCandleSeqRef.current;
     const controller = new AbortController();
@@ -244,12 +336,12 @@ export const App: React.FC = () => {
         }
       });
     return () => controller.abort();
-  }, [selectedUa, timeframe, selectedDate]);
+  }, [selectedUa, timeframe, selectedDate, isTerminalRoute]);
 
-  // Daily underlying candles for annualized historical volatility (fetched once per underlying switch)
+  // Daily underlying candles for annualized HV (fetched once per underlying switch when needed)
   useEffect(() => {
-    if (!selectedUa) {
-      setUaDailyCandles([]);
+    if (!selectedUa || !needsDailyHv) {
+      if (!selectedUa) setUaDailyCandles([]);
       return;
     }
     const controller = new AbortController();
@@ -261,15 +353,14 @@ export const App: React.FC = () => {
         }
       });
     return () => controller.abort();
-  }, [selectedUa]);
+  }, [selectedUa, needsDailyHv]);
 
-  // Selected option live quote and synchronized ticks (independent of timeframe changes)
+  // Selected option live quote — fetched on "/" and "/payoff"
   useEffect(() => {
-    if (!selectedOption.insCode) return;
+    if (!selectedOption.insCode || !needsQuoteAndChain) return;
     const controller = new AbortController();
     const code = selectedOption.insCode;
     setOptQuoteLoading(true);
-    setTicksLoading(true);
 
     fetchInstrumentLive(code, controller.signal)
       .then((snap) => {
@@ -282,6 +373,16 @@ export const App: React.FC = () => {
           setOptQuoteLoading(false);
         }
       });
+
+    return () => controller.abort();
+  }, [selectedOption.insCode, needsQuoteAndChain]);
+
+  // Synchronized option ticks — ONLY fetched on "/"
+  useEffect(() => {
+    if (!selectedOption.insCode || !isTerminalRoute) return;
+    const controller = new AbortController();
+    const code = selectedOption.insCode;
+    setTicksLoading(true);
 
     fetchTicksResponse(code, selectedDate, 300, controller.signal)
       .then((res) => {
@@ -297,11 +398,11 @@ export const App: React.FC = () => {
       });
 
     return () => controller.abort();
-  }, [selectedOption.insCode, selectedDate]);
+  }, [selectedOption.insCode, selectedDate, isTerminalRoute]);
 
-  // Selected option candles (sequence-guarded against concurrent polling)
+  // Selected option candles — ONLY fetched on "/" (sequence-guarded against concurrent polling)
   useEffect(() => {
-    if (!selectedOption.insCode) return;
+    if (!selectedOption.insCode || !isTerminalRoute) return;
     pollAbortRef.current?.abort();
     const seq = ++optCandleSeqRef.current;
     const controller = new AbortController();
@@ -324,9 +425,9 @@ export const App: React.FC = () => {
       });
 
     return () => controller.abort();
-  }, [selectedOption.insCode, timeframe, selectedDate]);
+  }, [selectedOption.insCode, timeframe, selectedDate, isTerminalRoute]);
 
-  // Lazy load Market Screener only when user activates the Screener tab
+  // Lazy load Market Screener only when user navigates to "/screener"
   const loadScreenerData = useCallback((signal?: AbortSignal) => {
     setScreenerLoading(true);
     setScreenerError(null);
@@ -345,13 +446,13 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (activeLowerTab !== "screener") return;
+    if (router.route !== "/screener") return;
     const controller = new AbortController();
     void loadScreenerData(controller.signal);
     return () => controller.abort();
-  }, [activeLowerTab, loadScreenerData]);
+  }, [router.route, loadScreenerData]);
 
-  // Unified live refresh function (called by polling & manual button)
+  // Route-aware Smart Polling (stops chart/tick polling on non-terminal routes)
   const runLiveRefresh = useCallback(
     async (bustServerCache: boolean) => {
       if (!selectedUa) return;
@@ -359,6 +460,7 @@ export const App: React.FC = () => {
       const pollController = new AbortController();
       pollAbortRef.current = pollController;
       const { signal } = pollController;
+      const activeRoute = routeRef.current;
       const uaSeq = uaCandleSeqRef.current;
       const optSeq = optCandleSeqRef.current;
 
@@ -369,8 +471,49 @@ export const App: React.FC = () => {
         }
         if (signal.aborted) return;
 
+        // Always update lightweight market overview in header
+        const moPromise = fetchMarketOverview(signal);
+
+        if (activeRoute === "/screener") {
+          const [mo] = await Promise.all([moPromise, loadScreenerData(signal)]);
+          if (signal.aborted) return;
+          setMarketOverview(mo);
+          setLastUpdatedLabel(mo.tehran_time);
+          return;
+        }
+
+        if (activeRoute === "/validation") {
+          const [mo, qr] = await Promise.all([
+            moPromise,
+            fetchQualityReport(signal).catch(() => null),
+          ]);
+          if (signal.aborted) return;
+          setMarketOverview(mo);
+          setLastUpdatedLabel(mo.tehran_time);
+          if (qr) setQualityReport(qr);
+          return;
+        }
+
+        if (activeRoute === "/payoff") {
+          const optCode = selectedOptionRef.current.insCode;
+          const [mo, chainRes, uaSnap, optSnap] = await Promise.all([
+            moPromise,
+            fetchOptionChain(selectedUa, selectedDate, includeExpired, signal),
+            fetchInstrumentLive(selectedUa, signal).catch(() => null),
+            optCode ? fetchInstrumentLive(optCode, signal).catch(() => null) : Promise.resolve(null),
+          ]);
+          if (signal.aborted) return;
+          setMarketOverview(mo);
+          setLastUpdatedLabel(mo.tehran_time);
+          setChainData(chainRes);
+          if (uaSnap) setUaLive(uaSnap);
+          if (optSnap) setOptLive(optSnap);
+          return;
+        }
+
+        // Full Live Terminal refresh ONLY on "/"
         const [mo, uas, chainRes, uaSnap, uaCandleRes] = await Promise.all([
-          fetchMarketOverview(signal),
+          moPromise,
           fetchUnderlyings(signal),
           fetchOptionChain(selectedUa, selectedDate, includeExpired, signal),
           fetchInstrumentLive(selectedUa, signal).catch(() => null),
@@ -405,10 +548,6 @@ export const App: React.FC = () => {
           }
           setMatchedTicks(tickRes.ticks);
           setTicksEffectiveDate(tickRes.effective_date);
-        }
-
-        if (activeLowerTabRef.current === "screener") {
-          void loadScreenerData(signal);
         }
 
         fetchQualityReport(signal).then(setQualityReport).catch(() => {});
@@ -457,7 +596,7 @@ export const App: React.FC = () => {
     return base;
   }, [chainData?.available_dates]);
 
-  const lowerTabItems = useMemo<Array<SegmentedItem<LowerTab>>>(
+  const terminalTabItems = useMemo<Array<SegmentedItem<TerminalLowerTab>>>(
     () => [
       {
         value: "chain",
@@ -465,39 +604,45 @@ export const App: React.FC = () => {
         badge: chainData ? chainData.count : 0,
       },
       {
-        value: "screener",
-        label: "دیده‌بان کل بازار",
-        badge: screenerItems.length > 0 ? screenerItems.length : undefined,
-      },
-      {
-        value: "payoff",
-        label: "شبیه‌ساز سود و زیان",
-      },
-      {
         value: "ticks",
         label: "ریزمعاملات همگام",
         badge: matchedTicks.length,
       },
-      {
-        value: "quality",
-        label: "اعتبارسنجی داده‌ها",
-        badge: qualityReport ? `${qualityReport.match_rate_pct}%` : "—",
-        badgeTone: qualityReport?.meets_98_pct_target ? "bull" : "warn",
-      },
     ],
-    [chainData, screenerItems.length, matchedTicks.length, qualityReport]
+    [chainData, matchedTicks.length]
   );
 
   const handleSelectFromScreener = useCallback(
-    (uaInsCode: string, insCode: string, symbol: string) => {
+    (uaInsCode: string, uaSymbol: string, insCode: string, symbol: string) => {
+      pendingUrlUaRef.current = undefined;
+      pendingUrlOptRef.current = undefined;
+      urlSyncReadyRef.current = true;
       selectedOptionRef.current = { insCode, symbol };
       setSelectedOption({ insCode, symbol });
       setSelectedDate(undefined);
       setSelectedUa(uaInsCode);
+      router.navigate("/", { u: uaSymbol, o: symbol });
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    []
+    [router]
   );
+
+  const handleChangeUnderlying = useCallback((uaInsCode: string) => {
+    pendingUrlUaRef.current = undefined;
+    pendingUrlOptRef.current = undefined;
+    urlSyncReadyRef.current = true;
+    selectedOptionRef.current = { insCode: "", symbol: "" };
+    setSelectedOption({ insCode: "", symbol: "" });
+    setSelectedUa(uaInsCode);
+    setSelectedDate(undefined);
+  }, []);
+
+  const handleSelectOption = useCallback((insCode: string, symbol: string) => {
+    pendingUrlOptRef.current = undefined;
+    urlSyncReadyRef.current = true;
+    selectedOptionRef.current = { insCode, symbol };
+    setSelectedOption({ insCode, symbol });
+  }, []);
 
   const displayedTicks = [...matchedTicks].reverse();
   const uaChartPrice =
@@ -506,6 +651,7 @@ export const App: React.FC = () => {
       : chainData?.underlying_price || 0;
   const optChartPrice =
     optionCandles.length > 0 ? optionCandles[optionCandles.length - 1].close : 0;
+
   const hvInfo = useMemo(() => {
     const closes = [...uaDailyCandles]
       .filter((c) => c.close > 0 && c.bucket_epoch > 0)
@@ -538,6 +684,9 @@ export const App: React.FC = () => {
         optEffectiveDate ? ` • جلسه ${formatJalaliDate(optEffectiveDate)}` : ""
       }`;
 
+  const payoffHref = buildAppUrl("/payoff", activeQuery);
+  const terminalHref = buildAppUrl("/", activeQuery);
+
   return (
     <div className="min-h-screen bg-[#0B0E14] text-[#E6EDF3] flex flex-col">
       <MarketHeader
@@ -551,196 +700,270 @@ export const App: React.FC = () => {
         lastUpdatedLabel={lastUpdatedLabel}
         matchRatePct={qualityReport?.match_rate_pct}
         meetsTarget={qualityReport?.meets_98_pct_target ?? true}
-        onOpenQualityTab={() => setActiveLowerTab("quality")}
+        currentRoute={router.route}
+        activeQuery={activeQuery}
+        onNavigate={(toRoute, nextQuery) => router.navigate(toRoute, nextQuery)}
+        screenerCount={screenerItems.length}
       />
 
-      {/* Compact Command Strip (Mobile collapsible secondary filters) */}
-      <div className="bg-[#0E131B] border-b border-[#232B39] px-3 py-2">
-        <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-            <div className="flex items-center gap-1.5 flex-1 md:flex-initial min-w-[190px]">
-              <span className="text-[#8B949E] text-[11px] whitespace-nowrap">
-                دارایی پایه ({underlyings.length}):
-              </span>
-              <TerminalSelect
-                value={selectedUa}
-                options={underlyingOptions}
-                onChange={(val) => {
-                  setSelectedUa(val);
-                  setSelectedDate(undefined);
-                }}
-                searchable
-                searchPlaceholder="جستجوی نماد پایه..."
-                ariaLabel="انتخاب دارایی پایه"
-                className="flex-1 md:w-56"
-                menuWidthClass="min-w-[260px]"
-              />
-            </div>
+      {/* Route 1: "/" — Live Terminal */}
+      {router.route === "/" && (
+        <>
+          {/* Compact Command Strip */}
+          <div className="bg-[#0E131B] border-b border-[#232B39] px-3 py-1.5">
+            <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                <div className="flex items-center gap-1.5 flex-1 md:flex-initial min-w-[190px]">
+                  <span className="text-[#8B949E] text-[11px] whitespace-nowrap">
+                    دارایی پایه ({underlyings.length}):
+                  </span>
+                  <TerminalSelect
+                    value={selectedUa}
+                    options={underlyingOptions}
+                    onChange={handleChangeUnderlying}
+                    searchable
+                    searchPlaceholder="جستجوی نماد پایه..."
+                    ariaLabel="انتخاب دارایی پایه"
+                    className="flex-1 md:w-56"
+                    menuWidthClass="min-w-[260px]"
+                  />
+                </div>
 
-            <SegmentedControl
-              value={timeframe}
-              items={TIMEFRAME_ITEMS}
-              onChange={setTimeframe}
-              ariaLabel="بازه زمانی نمودار"
-            />
+                <SegmentedControl
+                  value={timeframe}
+                  items={TIMEFRAME_ITEMS}
+                  onChange={setTimeframe}
+                  ariaLabel="بازه زمانی نمودار"
+                />
 
-            <button
-              type="button"
-              onClick={() => setMobileFiltersOpen((v) => !v)}
-              aria-expanded={mobileFiltersOpen}
-              className="md:hidden h-10 px-2.5 bg-[#161C27] border border-[#232B39] rounded text-[11.5px] text-[#E6EDF3] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-            >
-              <span>فیلترها</span>
-              <ChevronDownIcon
-                className={`w-3.5 h-3.5 text-[#8B949E] transition-transform ${
-                  mobileFiltersOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  aria-expanded={mobileFiltersOpen}
+                  className="md:hidden h-10 px-2.5 bg-[#161C27] border border-[#232B39] rounded text-[11.5px] text-[#E6EDF3] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <span>فیلترها</span>
+                  <ChevronDownIcon
+                    className={`w-3.5 h-3.5 text-[#8B949E] transition-transform ${
+                      mobileFiltersOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
 
-            <div
-              className={`${
-                mobileFiltersOpen ? "flex" : "hidden"
-              } md:flex flex-wrap items-center gap-2.5 w-full md:w-auto pt-1 md:pt-0`}
-            >
-              <div className="flex items-center gap-1.5">
-                <span className="text-[#8B949E] text-[11px] whitespace-nowrap">
-                  تاریخ نمودار و معاملات:
+                <div
+                  className={`${
+                    mobileFiltersOpen ? "flex" : "hidden"
+                  } md:flex flex-wrap items-center gap-2.5 w-full md:w-auto pt-1 md:pt-0`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[#8B949E] text-[11px] whitespace-nowrap">
+                      تاریخ نمودار و معاملات:
+                    </span>
+                    <TerminalSelect
+                      value={selectedDate ? String(selectedDate) : ""}
+                      options={dateOptions}
+                      onChange={(val) => setSelectedDate(val ? Number(val) : undefined)}
+                      ariaLabel="انتخاب تاریخ جلسه معاملاتی"
+                      className="w-40"
+                      menuWidthClass="min-w-[185px]"
+                    />
+                  </div>
+
+                  <TerminalSwitch
+                    checked={includeExpired}
+                    onChange={setIncludeExpired}
+                    label="قراردادهای منقضی‌شده"
+                  />
+                </div>
+              </div>
+
+              <div
+                className={`${
+                  mobileFiltersOpen ? "flex" : "hidden"
+                } md:flex flex-wrap items-center gap-2 text-[11px] text-[#8B949E] whitespace-nowrap`}
+              >
+                {sessionsDiffer && (
+                  <span
+                    className="px-2 py-0.5 rounded bg-[#D99B26]/10 text-[#D99B26] border border-[#D99B26]/30 text-[10.5px]"
+                    title="در حالت پیش‌فرض، هر نماد آخرین جلسه دارای معامله خود را نمایش می‌دهد"
+                  >
+                    آخرین جلسه پایه و اختیار متفاوت است
+                  </span>
+                )}
+                <span>
+                  پایه فعال:{" "}
+                  <strong className="text-[#3B82F6] font-semibold">
+                    {activeUaSymbol || "—"}
+                  </strong>
                 </span>
-                <TerminalSelect
-                  value={selectedDate ? String(selectedDate) : ""}
-                  options={dateOptions}
-                  onChange={(val) => setSelectedDate(val ? Number(val) : undefined)}
-                  ariaLabel="انتخاب تاریخ جلسه معاملاتی"
-                  className="w-40"
-                  menuWidthClass="min-w-[185px]"
+                <span className="text-[#232B39]">|</span>
+                <span>
+                  قرارداد انتخابی:{" "}
+                  <strong className="text-[#26A69A] font-semibold">
+                    {selectedOption.symbol || "—"}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <main className="max-w-[1680px] w-full mx-auto px-3 py-3 space-y-3 flex-1">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+              {/* Underlying Column */}
+              <div className="space-y-3 min-w-0">
+                <LiveQuotePanel
+                  snapshot={uaLive}
+                  fallbackTitle={`تابلوی دارایی پایه: ${activeUaSymbol || "انتخاب نشده"}`}
+                  accent="accent"
+                  loading={Boolean(selectedUa)}
+                  isUpdating={uaQuoteLoading}
+                  histVolatility={hvInfo.hv}
+                  hvIsFallback={hvInfo.isFallback}
+                  analyticsSettings={analyticsSettings}
+                />
+                <CandlestickChart
+                  title={`نمودار دارایی پایه: ${activeUaSymbol || "—"}`}
+                  subtitle={uaSubtitle}
+                  candles={uaCandles}
+                  resetKey={`${selectedUa}_${timeframe}_${selectedDate || "latest"}`}
+                  isDaily={uaCandleTf === "1d"}
+                  loading={uaCandlesLoading}
                 />
               </div>
 
-              <TerminalSwitch
-                checked={includeExpired}
-                onChange={setIncludeExpired}
-                label="قراردادهای منقضی‌شده"
-              />
+              {/* Option Column */}
+              <div className="space-y-3 min-w-0">
+                <LiveQuotePanel
+                  snapshot={optLive}
+                  fallbackTitle={`تابلوی قرارداد اختیار: ${selectedOption.symbol || "انتخاب نشده"}`}
+                  accent="bull"
+                  loading={Boolean(selectedOption.insCode)}
+                  isUpdating={optQuoteLoading}
+                  underlyingPrice={effectiveSpot}
+                  histVolatility={hvInfo.hv}
+                  analyticsSettings={analyticsSettings}
+                  payoffHref={payoffHref}
+                  onNavigatePayoff={() => router.navigate("/payoff", activeQuery)}
+                />
+                <CandlestickChart
+                  title={`نمودار قرارداد اختیار: ${selectedOption.symbol || "—"}`}
+                  subtitle={optSubtitle}
+                  candles={optionCandles}
+                  resetKey={`${selectedOption.insCode}_${timeframe}_${selectedDate || "latest"}`}
+                  isDaily={optCandleTf === "1d"}
+                  loading={optCandlesLoading}
+                />
+              </div>
             </div>
-          </div>
 
-          <div
-            className={`${
-              mobileFiltersOpen ? "flex" : "hidden"
-            } md:flex flex-wrap items-center gap-2 text-[11px] text-[#8B949E] whitespace-nowrap`}
-          >
-            {sessionsDiffer && (
-              <span
-                className="px-2 py-0.5 rounded bg-[#D99B26]/10 text-[#D99B26] border border-[#D99B26]/30 text-[10.5px]"
-                title="در حالت پیش‌فرض، هر نماد آخرین جلسه دارای معامله خود را نمایش می‌دهد"
-              >
-                آخرین جلسه پایه و اختیار متفاوت است
-              </span>
-            )}
-            <span>
-              پایه فعال:{" "}
-              <strong className="text-[#3B82F6] font-semibold">
-                {chainData?.symbol || "—"}
-              </strong>
-            </span>
-            <span className="text-[#232B39]">|</span>
-            <span>
-              قرارداد انتخابی:{" "}
-              <strong className="text-[#26A69A] font-semibold">
-                {selectedOption.symbol || "—"}
-              </strong>
-            </span>
-          </div>
-        </div>
-      </div>
+            {/* Symbol-Bound 2-Tab Lower Workspace */}
+            <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
+              <div className="px-3 py-2 border-b border-[#232B39] bg-[#141A24] flex flex-wrap items-center justify-between gap-2">
+                <SegmentedControl
+                  value={activeLowerTab}
+                  items={terminalTabItems}
+                  onChange={setActiveLowerTab}
+                  size="md"
+                  ariaLabel="بخش‌های وابسته به نماد فعال"
+                />
+                <span className="text-[11px] text-[#B6C2CF] t-num">
+                  {activeLowerTab === "ticks" && ticksEffectiveDate
+                    ? `جلسه معاملاتی ${formatJalaliDate(ticksEffectiveDate)} • ${displayedTicks.length} معامله اخیر`
+                    : `برای تغییر نمودار و ریزمعاملات روی نماد اختیار کلیک کنید`}
+                </span>
+              </div>
 
-      {/* Main Terminal Grid */}
-      <main className="max-w-[1680px] w-full mx-auto px-3 py-3 space-y-3 flex-1">
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-          {/* Underlying Column */}
-          <div className="space-y-3 min-w-0">
-            <LiveQuotePanel
-              snapshot={uaLive}
-              fallbackTitle={`تابلوی دارایی پایه: ${chainData?.symbol || "انتخاب نشده"}`}
-              accent="accent"
-              loading={Boolean(selectedUa)}
-              isUpdating={uaQuoteLoading}
-              histVolatility={hvInfo.hv}
-              hvIsFallback={hvInfo.isFallback}
-              analyticsSettings={analyticsSettings}
-            />
-            <CandlestickChart
-              title={`نمودار دارایی پایه: ${chainData?.symbol || "—"}`}
-              subtitle={uaSubtitle}
-              candles={uaCandles}
-              resetKey={`${selectedUa}_${timeframe}_${selectedDate || "latest"}`}
-              isDaily={uaCandleTf === "1d"}
-              loading={uaCandlesLoading}
-            />
-          </div>
+              {activeLowerTab === "chain" && chainData && (
+                <OptionChainTable
+                  chain={chainData.chain}
+                  underlyingPrice={effectiveSpot || chainData.underlying_price}
+                  selectedOptionInsCode={selectedOption.insCode}
+                  onSelectOption={handleSelectOption}
+                  histVolatility={hvInfo.hv}
+                  hvIsFallback={hvInfo.isFallback}
+                  analyticsSettings={analyticsSettings}
+                  onChangeAnalyticsSettings={handleAnalyticsSettingsChange}
+                />
+              )}
 
-          {/* Option Column */}
-          <div className="space-y-3 min-w-0">
-            <LiveQuotePanel
-              snapshot={optLive}
-              fallbackTitle={`تابلوی قرارداد اختیار: ${selectedOption.symbol || "انتخاب نشده"}`}
-              accent="bull"
-              loading={Boolean(selectedOption.insCode)}
-              isUpdating={optQuoteLoading}
-              underlyingPrice={effectiveSpot}
-              histVolatility={hvInfo.hv}
-              analyticsSettings={analyticsSettings}
-            />
-            <CandlestickChart
-              title={`نمودار قرارداد اختیار: ${selectedOption.symbol || "—"}`}
-              subtitle={optSubtitle}
-              candles={optionCandles}
-              resetKey={`${selectedOption.insCode}_${timeframe}_${selectedDate || "latest"}`}
-              isDaily={optCandleTf === "1d"}
-              loading={optCandlesLoading}
-            />
-          </div>
-        </div>
+              {activeLowerTab === "ticks" && (
+                <div className="relative overflow-x-auto max-h-[460px] overflow-y-auto">
+                  {ticksLoading && (
+                    <div className="px-3 py-1.5 bg-[#0E131B] border-b border-[#232B39] text-[11px] text-[#B6C2CF] flex items-center gap-2">
+                      <span className="inline-block w-3 h-3 rounded-full border-2 border-[#3B82F6] border-t-transparent animate-spin" />
+                      <span>در حال بروزرسانی ریزمعاملات...</span>
+                    </div>
+                  )}
+                  <table className="w-full text-[11.5px] text-center border-collapse t-num">
+                    <thead className="sticky top-0 z-10 bg-[#161C27]">
+                      <tr className="text-[#8B949E] border-b border-[#232B39] whitespace-nowrap">
+                        <th className="py-2 px-3 font-medium">شماره معامله</th>
+                        <th className="py-2 px-3 font-medium">ساعت معامله</th>
+                        <th className="py-2 px-3 font-medium">قیمت اختیار</th>
+                        <th className="py-2 px-3 font-medium">حجم</th>
+                        <th className="py-2 px-3 font-medium text-[#3B82F6]">قیمت همزمان پایه</th>
+                        <th className="py-2 px-3 font-medium">وضعیت</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayedTicks.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-8 text-[#8B949E]">
+                            معامله‌ای برای این قرارداد در جلسه انتخاب‌شده ثبت نشده است
+                          </td>
+                        </tr>
+                      ) : (
+                        displayedTicks.map((t) => (
+                          <tr
+                            key={`${t.d_even}_${t.n_tran}`}
+                            className="border-b border-[#1B222F] hover:bg-[#1A2230] whitespace-nowrap"
+                          >
+                            <td className="py-1.5 px-3 text-[#8B949E]">{t.n_tran}</td>
+                            <td className="py-1.5 px-3 text-[#E6EDF3]" dir="ltr">
+                              {formatTimeFromIso(t.ts_tehran)}
+                            </td>
+                            <td className="py-1.5 px-3 text-[#26A69A] font-semibold">
+                              {formatInt(t.price)}
+                            </td>
+                            <td className="py-1.5 px-3 text-[#E6EDF3]">{formatInt(t.volume)}</td>
+                            <td className="py-1.5 px-3 text-[#3B82F6] font-semibold">
+                              {t.underlying_price !== null ? formatInt(t.underlying_price) : "—"}
+                            </td>
+                            <td className="py-1.5 px-3">
+                              {t.moneyness_status ? (
+                                <span
+                                  className={`px-1.5 py-0.5 text-[10px] rounded border font-medium ${
+                                    t.moneyness_status === "ITM"
+                                      ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35"
+                                      : t.moneyness_status === "ATM"
+                                      ? "bg-[#D99B26]/15 text-[#D99B26] border-[#D99B26]/40"
+                                      : "bg-[#1C2331] text-[#9DA7B3] border-[#2B3548]"
+                                  }`}
+                                >
+                                  {t.moneyness_status}
+                                </span>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </main>
+        </>
+      )}
 
-        {/* Tabbed Lower Workspace */}
-        <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
-          <div className="px-3 py-2 border-b border-[#232B39] bg-[#141A24] flex flex-wrap items-center justify-between gap-2">
-            <SegmentedControl
-              value={activeLowerTab}
-              items={lowerTabItems}
-              onChange={setActiveLowerTab}
-              size="md"
-              ariaLabel="بخش‌های تکمیلی ترمینال"
-            />
-            <span className="text-[11px] text-[#B6C2CF] t-num">
-              {activeLowerTab === "ticks" && ticksEffectiveDate
-                ? `جلسه معاملاتی ${formatJalaliDate(ticksEffectiveDate)} • ${displayedTicks.length} معامله اخیر`
-                : activeLowerTab === "chain"
-                ? `برای تغییر نمودار و ریزمعاملات روی نماد اختیار کلیک کنید`
-                : activeLowerTab === "screener"
-                ? `کلیک روی هر ردیف، پایه و قرارداد را بلافاصله در ترمینال بارگذاری می‌کند`
-                : activeLowerTab === "payoff"
-                ? `شبیه‌سازی سود و زیان استراتژی‌های چندپا و منحنی قبل از سررسید (T+0)`
-                : `تطبیق داده‌های تیک با آمار پایان روز`}
-            </span>
-          </div>
-
-          {activeLowerTab === "chain" && chainData && (
-            <OptionChainTable
-              chain={chainData.chain}
-              underlyingPrice={effectiveSpot || chainData.underlying_price}
-              selectedOptionInsCode={selectedOption.insCode}
-              onSelectOption={(insCode, symbol) => setSelectedOption({ insCode, symbol })}
-              histVolatility={hvInfo.hv}
-              hvIsFallback={hvInfo.isFallback}
-              analyticsSettings={analyticsSettings}
-              onChangeAnalyticsSettings={handleAnalyticsSettingsChange}
-            />
-          )}
-
-          {activeLowerTab === "screener" && (
+      {/* Route 2: "/screener" — Full-Page Market Screener */}
+      {router.route === "/screener" && (
+        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1">
+          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
             <MarketScreener
+              fullPage
               items={screenerItems}
               loading={screenerLoading}
               error={screenerError}
@@ -753,91 +976,49 @@ export const App: React.FC = () => {
               onRefresh={() => void loadScreenerData()}
               onSelectContract={handleSelectFromScreener}
             />
-          )}
+          </section>
+        </main>
+      )}
 
-          {activeLowerTab === "payoff" && (
+      {/* Route 3: "/payoff" — Full-Page Strategy Payoff Simulator */}
+      {router.route === "/payoff" && (
+        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1">
+          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
             <PayoffSimulator
-              uaSymbol={chainData?.symbol || uaLive?.symbol || ""}
+              fullPage
+              uaSymbol={activeUaSymbol}
               spotPrice={effectiveSpot || chainData?.underlying_price || 0}
               chain={chainData?.chain || []}
               selectedOptionInsCode={selectedOption.insCode}
+              selectedOptionSymbol={selectedOption.symbol}
               optLive={optLive}
               histVolatility={hvInfo.hv}
+              hvIsFallback={hvInfo.isFallback}
               analyticsSettings={analyticsSettings}
+              onChangeAnalyticsSettings={handleAnalyticsSettingsChange}
+              underlyings={underlyings}
+              selectedUaInsCode={selectedUa}
+              onChangeUnderlying={handleChangeUnderlying}
+              terminalHref={terminalHref}
+              onNavigateTerminal={() => router.navigate("/", activeQuery)}
             />
-          )}
+          </section>
+        </main>
+      )}
 
-          {activeLowerTab === "ticks" && (
-            <div className="relative overflow-x-auto max-h-[460px] overflow-y-auto">
-              {ticksLoading && (
-                <div className="px-3 py-1.5 bg-[#0E131B] border-b border-[#232B39] text-[11px] text-[#B6C2CF] flex items-center gap-2">
-                  <span className="inline-block w-3 h-3 rounded-full border-2 border-[#3B82F6] border-t-transparent animate-spin" />
-                  <span>در حال بروزرسانی ریزمعاملات...</span>
-                </div>
-              )}
-              <table className="w-full text-[11.5px] text-center border-collapse t-num">
-                <thead className="sticky top-0 z-10 bg-[#161C27]">
-                  <tr className="text-[#8B949E] border-b border-[#232B39] whitespace-nowrap">
-                    <th className="py-2 px-3 font-medium">شماره معامله</th>
-                    <th className="py-2 px-3 font-medium">ساعت معامله</th>
-                    <th className="py-2 px-3 font-medium">قیمت اختیار</th>
-                    <th className="py-2 px-3 font-medium">حجم</th>
-                    <th className="py-2 px-3 font-medium text-[#3B82F6]">قیمت همزمان پایه</th>
-                    <th className="py-2 px-3 font-medium">وضعیت</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {displayedTicks.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-[#8B949E]">
-                        معامله‌ای برای این قرارداد در جلسه انتخاب‌شده ثبت نشده است
-                      </td>
-                    </tr>
-                  ) : (
-                    displayedTicks.map((t) => (
-                      <tr
-                        key={`${t.d_even}_${t.n_tran}`}
-                        className="border-b border-[#1B222F] hover:bg-[#1A2230] whitespace-nowrap"
-                      >
-                        <td className="py-1.5 px-3 text-[#8B949E]">{t.n_tran}</td>
-                        <td className="py-1.5 px-3 text-[#E6EDF3]" dir="ltr">
-                          {formatTimeFromIso(t.ts_tehran)}
-                        </td>
-                        <td className="py-1.5 px-3 text-[#26A69A] font-semibold">
-                          {formatInt(t.price)}
-                        </td>
-                        <td className="py-1.5 px-3 text-[#E6EDF3]">{formatInt(t.volume)}</td>
-                        <td className="py-1.5 px-3 text-[#3B82F6] font-semibold">
-                          {t.underlying_price !== null ? formatInt(t.underlying_price) : "—"}
-                        </td>
-                        <td className="py-1.5 px-3">
-                          {t.moneyness_status ? (
-                            <span
-                              className={`px-1.5 py-0.5 text-[10px] rounded border font-medium ${
-                                t.moneyness_status === "ITM"
-                                  ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35"
-                                  : t.moneyness_status === "ATM"
-                                  ? "bg-[#D99B26]/15 text-[#D99B26] border-[#D99B26]/40"
-                                  : "bg-[#1C2331] text-[#9DA7B3] border-[#2B3548]"
-                              }`}
-                            >
-                              {t.moneyness_status}
-                            </span>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {activeLowerTab === "quality" && <QualityDashboard report={qualityReport} />}
-        </section>
-      </main>
+      {/* Route 4: "/validation" — Full-Page Data Quality & Reconciliation */}
+      {router.route === "/validation" && (
+        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1">
+          <section className="bg-[#11161F] border border-[#232B39] rounded-md overflow-hidden">
+            <QualityDashboard
+              fullPage
+              report={qualityReport}
+              terminalHref={terminalHref}
+              onNavigateTerminal={() => router.navigate("/", activeQuery)}
+            />
+          </section>
+        </main>
+      )}
     </div>
   );
 };

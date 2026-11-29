@@ -19,6 +19,7 @@ import {
   OptionAnalyticsSettings,
   resolveOptionPrice,
 } from "../utils/optionAnalytics";
+import { isPlainLeftClick } from "../utils/routerUtils";
 
 interface LiveQuotePanelProps {
   snapshot: InstrumentLiveSnapshot | null;
@@ -30,6 +31,8 @@ interface LiveQuotePanelProps {
   histVolatility?: number;
   hvIsFallback?: boolean;
   analyticsSettings?: OptionAnalyticsSettings;
+  payoffHref?: string;
+  onNavigatePayoff?: () => void;
 }
 
 function formatThetaValue(thetaPerDay: number): string {
@@ -71,6 +74,8 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
   histVolatility = DEFAULT_HIST_VOLATILITY,
   hvIsFallback = false,
   analyticsSettings = DEFAULT_ANALYTICS_SETTINGS,
+  payoffHref,
+  onNavigatePayoff,
 }) => {
   const bestBid = snapshot?.best_limits?.[0]?.bid_price ?? 0;
   const bestAsk = snapshot?.best_limits?.[0]?.ask_price ?? 0;
@@ -146,20 +151,20 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
       )}
 
       {/* Row 1: Symbol Header */}
-      <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-[#141A24]">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
+      <div className="px-3 py-2 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 bg-[#141A24]">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 min-w-0 flex-1">
           <h2
-            className="text-[15px] font-bold text-[#E6EDF3] whitespace-nowrap"
+            className="text-[15px] font-bold text-[#E6EDF3] whitespace-nowrap shrink-0"
             title={`شناسه نماد: ${snapshot.ins_code}`}
           >
             {snapshot.symbol}
           </h2>
-          <span className="px-1.5 py-0.5 text-[10.5px] font-medium rounded bg-[#26A69A]/15 text-[#26A69A] border border-[#26A69A]/30 whitespace-nowrap">
+          <span className="px-1.5 py-0.5 text-[10.5px] font-medium rounded bg-[#26A69A]/15 text-[#26A69A] border border-[#26A69A]/30 whitespace-nowrap shrink-0">
             {snapshot.state_title || "مجاز"}
           </span>
           {opt && (
             <span
-              className={`px-1.5 py-0.5 text-[10.5px] font-medium rounded border whitespace-nowrap ${
+              className={`px-1.5 py-0.5 text-[10.5px] font-medium rounded border whitespace-nowrap shrink-0 ${
                 opt.option_type === "call"
                   ? "bg-[#26A69A]/10 text-[#26A69A] border-[#26A69A]/30"
                   : "bg-[#EF5350]/10 text-[#EF5350] border-[#EF5350]/30"
@@ -168,13 +173,33 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
               {opt.option_type === "call" ? "اختیار خرید" : "اختیار فروش"}
             </span>
           )}
-          <span className="text-[11px] text-[#8B949E] truncate">
+          <span
+            className="text-[11px] text-[#8B949E] truncate min-w-0"
+            title={`${snapshot.full_name}${snapshot.sector ? ` • ${snapshot.sector}` : ""}`}
+          >
             {snapshot.full_name}
             {snapshot.sector ? ` • ${snapshot.sector}` : ""}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] text-[#8B949E] t-num whitespace-nowrap">
+        <div className="flex items-center gap-2 text-[11px] text-[#8B949E] t-num whitespace-nowrap shrink-0">
+          {opt && payoffHref && (
+            <a
+              href={payoffHref}
+              data-testid="quote-open-payoff-link"
+              onClick={(e) => {
+                if (onNavigatePayoff && isPlainLeftClick(e)) {
+                  e.preventDefault();
+                  onNavigatePayoff();
+                }
+              }}
+              title="باز کردن این قرارداد در شبیه‌ساز سود و زیان (Ctrl+Click برای تب جدید)"
+              className="px-2 py-0.5 rounded bg-[#3B82F6]/15 hover:bg-[#3B82F6]/25 text-[#60A5FA] border border-[#3B82F6]/35 text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+            >
+              <span>شبیه‌سازی سود/زیان</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          )}
           {!snapshot.is_today_active && snapshot.last_trade_date > 0 && (
             <span className="px-1.5 py-0.5 rounded bg-[#D99B26]/10 text-[#D99B26] border border-[#D99B26]/30 text-[10.5px]">
               جلسه {formatJalaliDate(snapshot.last_trade_date)}

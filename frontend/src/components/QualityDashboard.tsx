@@ -1,9 +1,13 @@
 import React from "react";
 import { QualityReport } from "../types";
 import { formatInt, formatJalaliDate } from "../utils/formatters";
+import { isPlainLeftClick } from "../utils/routerUtils";
 
 interface QualityDashboardProps {
   report: QualityReport | null;
+  fullPage?: boolean;
+  terminalHref?: string;
+  onNavigateTerminal?: () => void;
 }
 
 const INST_TYPE_FA: Record<string, string> = {
@@ -27,7 +31,12 @@ const STATUS_FA: Record<string, { label: string; style: string }> = {
   },
 };
 
-export const QualityDashboard: React.FC<QualityDashboardProps> = ({ report }) => {
+export const QualityDashboard: React.FC<QualityDashboardProps> = ({
+  report,
+  fullPage = false,
+  terminalHref = "/",
+  onNavigateTerminal,
+}) => {
   if (!report) {
     return (
       <div className="p-6 text-[12px] text-[#8B949E] text-center">
@@ -51,14 +60,31 @@ export const QualityDashboard: React.FC<QualityDashboardProps> = ({ report }) =>
           </p>
         </div>
 
-        <div
-          className={`px-2.5 py-1 rounded text-[11px] font-semibold border t-num ${
-            report.meets_98_pct_target
-              ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35"
-              : "bg-[#EF5350]/15 text-[#EF5350] border-[#EF5350]/35"
-          }`}
-        >
-          نرخ تطبیق: {report.match_rate_pct}% (هدف: حداقل 98%)
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={`px-2.5 py-1 rounded text-[11px] font-semibold border t-num ${
+              report.meets_98_pct_target
+                ? "bg-[#26A69A]/15 text-[#26A69A] border-[#26A69A]/35"
+                : "bg-[#EF5350]/15 text-[#EF5350] border-[#EF5350]/35"
+            }`}
+          >
+            نرخ تطبیق: <bdi dir="ltr">{report.match_rate_pct}%</bdi> (هدف: حداقل 98%)
+          </div>
+
+          {fullPage && (
+            <a
+              href={terminalHref}
+              onClick={(e) => {
+                if (onNavigateTerminal && isPlainLeftClick(e)) {
+                  e.preventDefault();
+                  onNavigateTerminal();
+                }
+              }}
+              className="min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#0B0E14] border border-[#232B39] hover:border-[#3B82F6] rounded text-[11px] text-[#E6EDF3] inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>← بازگشت به ترمینال زنده</span>
+            </a>
+          )}
         </div>
       </div>
 
@@ -95,7 +121,11 @@ export const QualityDashboard: React.FC<QualityDashboardProps> = ({ report }) =>
       </div>
 
       {/* Clean Persian Table */}
-      <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+      <div
+        className={`overflow-x-auto overflow-y-auto ${
+          fullPage ? "max-h-[calc(100vh-280px)] min-h-[420px]" : "max-h-[420px]"
+        }`}
+      >
         <table className="w-full text-[11.5px] text-center border-collapse t-num">
           <thead className="sticky top-0 z-10">
             <tr className="bg-[#161C27] text-[#8B949E] border-b border-[#232B39] whitespace-nowrap">

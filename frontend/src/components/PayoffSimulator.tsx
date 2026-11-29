@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { InstrumentLiveSnapshot, OptionChainRow } from "../types";
+import { InstrumentLiveSnapshot, OptionChainRow, UnderlyingAsset } from "../types";
 import { formatInt, formatJalaliDate, formatSignedPct } from "../utils/formatters";
 import {
   computeOptionAnalytics,
@@ -14,16 +14,28 @@ import {
   LegSide,
   StrategyLeg,
 } from "../utils/payoffCalculator";
+import { isPlainLeftClick } from "../utils/routerUtils";
+import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
 import { RefreshIcon, XIcon } from "./ui/Icons";
+import { TerminalSelect, TerminalSelectOption } from "./ui/TerminalSelect";
 
 interface PayoffSimulatorProps {
   uaSymbol: string;
   spotPrice: number;
   chain: OptionChainRow[];
   selectedOptionInsCode: string;
+  selectedOptionSymbol?: string;
   optLive: InstrumentLiveSnapshot | null;
   histVolatility: number;
+  hvIsFallback?: boolean;
   analyticsSettings: OptionAnalyticsSettings;
+  onChangeAnalyticsSettings?: (next: OptionAnalyticsSettings) => void;
+  fullPage?: boolean;
+  underlyings?: UnderlyingAsset[];
+  selectedUaInsCode?: string;
+  onChangeUnderlying?: (insCode: string) => void;
+  terminalHref?: string;
+  onNavigateTerminal?: () => void;
 }
 
 interface ChainContractChoice {
@@ -70,9 +82,18 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
   spotPrice,
   chain,
   selectedOptionInsCode,
+  selectedOptionSymbol,
   optLive,
   histVolatility,
+  hvIsFallback = false,
   analyticsSettings,
+  onChangeAnalyticsSettings,
+  fullPage = false,
+  underlyings = [],
+  selectedUaInsCode = "",
+  onChangeUnderlying,
+  terminalHref = "/",
+  onNavigateTerminal,
 }) => {
   const uid = useId().replace(/:/g, "");
   const riskFreeRate = analyticsSettings.riskFreeRatePct / 100;
@@ -244,22 +265,42 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
   const [daysElapsed, setDaysElapsed] = useState<number>(0);
   const [ivShiftPct, setIvShiftPct] = useState<number>(0);
   const [hoverPrice, setHoverPrice] = useState<number | null>(null);
-  const initializedRef = useRef(false);
+  const lastSyncedKeyRef = useRef<string>("");
 
-  // Auto-populate once when contracts/spot arrive on first open
+  const underlyingOptions = useMemo<TerminalSelectOption[]>(
+    () =>
+      underlyings.map((u) => ({
+        value: u.ins_code,
+        label: u.symbol,
+        sublabel: `${formatInt(u.latest_price)} ریال`,
+        badge: `${u.active_options_count} اختیار`,
+      })),
+    [underlyings]
+  );
+
+  // Auto-sync legs whenever active terminal contract or its chain availability resolves
   useEffect(() => {
-    if (!initializedRef.current && (choiceByCode.size > 0 || optLive?.option_info)) {
-      const next = buildDefaultSingleLeg();
-      if (next.length > 0) {
-        initializedRef.current = true;
-        setLegs(next);
-        setActivePreset("single");
-        if (spotPrice > 0) setScenarioSpot(Math.round(spotPrice));
-        setDaysElapsed(0);
-        setIvShiftPct(0);
-      }
+    const hasSelected = Boolean(selectedOptionInsCode && choiceByCode.has(selectedOptionInsCode));
+    const hasFallback = !selectedOptionInsCode && choiceByCode.size > 0;
+    const syncKey = hasSelected
+      ? `${selectedOptionInsCode}_ready`
+      : optLive?.option_info && optLive.ins_code === selectedOptionInsCode
+      ? `${optLive.ins_code}_live`
+      : hasFallback
+      ? `first_${contractChoices[0]?.insCode || ""}`
+      : "";
+
+    if (!syncKey || syncKey === lastSyncedKeyRef.current) return;
+    const next = buildDefaultSingleLeg();
+    if (next.length > 0) {
+      lastSyncedKeyRef.current = syncKey;
+      setLegs(next);
+      setActivePreset("single");
+      if (spotPrice > 0) setScenarioSpot(Math.round(spotPrice));
+      setDaysElapsed(0);
+      setIvShiftPct(0);
     }
-  }, [buildDefaultSingleLeg, choiceByCode.size, optLive, spotPrice]);
+  }, [buildDefaultSingleLeg, selectedOptionInsCode, choiceByCode, optLive, contractChoices, spotPrice]);
 
   // Keep scenarioSpot anchored if spot jumps sharply across underlying changes
   useEffect(() => {
@@ -482,7 +523,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
 
   // SVG Chart Geometry
   const svgW = 760;
-  const svgH = 280;
+  const svgH = fullPage ? 330 : 280;
   const padL = 56;
   const padR = 24;
   const padT = 18;
@@ -602,6 +643,69 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
 
   return (
     <div className="bg-[#11161F] p-3 space-y-3" data-testid="payoff-simulator-panel">
+      {/* Full-Page Top Context Bar (/payoff route) */}
+      {fullPage && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#232B39] text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {underlyings.length > 0 && onChangeUnderlying && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#8B949E] text-[11px] whitespace-nowrap">
+                  دارایی پایه:
+                </span>
+                <TerminalSelect
+                  value={selectedUaInsCode}
+                  options={underlyingOptions}
+                  onChange={onChangeUnderlying}
+                  searchable
+                  searchPlaceholder="جستجوی نماد پایه..."
+                  ariaLabel="انتخاب دارایی پایه در شبیه‌ساز"
+                  className="w-44 md:w-52"
+                  menuWidthClass="min-w-[250px]"
+                />
+              </div>
+            )}
+
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#0B0E14] border border-[#232B39] text-[11px] t-num">
+              <span className="text-[#8B949E]">قرارداد فعال:</span>
+              <strong className="text-[#26A69A] font-semibold" data-testid="payoff-active-option">
+                {selectedOptionSymbol || optLive?.symbol || "—"}
+              </strong>
+              {spotPrice > 0 && (
+                <>
+                  <span className="text-[#232B39]">|</span>
+                  <span className="text-[#8B949E]">
+                    قیمت پایه: <strong className="text-[#E6EDF3]">{formatInt(spotPrice)}</strong> ریال
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onChangeAnalyticsSettings && (
+              <AnalyticsSettingsPopover
+                settings={analyticsSettings}
+                onChange={onChangeAnalyticsSettings}
+                histVolatility={fallbackHv}
+                hvIsFallback={hvIsFallback}
+              />
+            )}
+            <a
+              href={terminalHref}
+              onClick={(e) => {
+                if (onNavigateTerminal && isPlainLeftClick(e)) {
+                  e.preventDefault();
+                  onNavigateTerminal();
+                }
+              }}
+              className="min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#0B0E14] border border-[#232B39] hover:border-[#3B82F6] rounded text-[11px] text-[#E6EDF3] inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>← ترمینال زنده</span>
+            </a>
+          </div>
+        </div>
+      )}
+
       {/* Top Toolbar: Quick Presets & Sync Button */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#232B39]">
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">

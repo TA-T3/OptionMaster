@@ -16,6 +16,7 @@ import {
   OptionAnalyticsSettings,
   resolveOptionPrice,
 } from "../utils/optionAnalytics";
+import { buildAppUrl, isPlainLeftClick } from "../utils/routerUtils";
 import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
 import {
   RefreshIcon,
@@ -66,7 +67,13 @@ interface MarketScreenerProps {
   analyticsSettings: OptionAnalyticsSettings;
   onChangeAnalyticsSettings: (next: OptionAnalyticsSettings) => void;
   onRefresh: () => void;
-  onSelectContract: (uaInsCode: string, insCode: string, symbol: string) => void;
+  onSelectContract: (
+    uaInsCode: string,
+    uaSymbol: string,
+    insCode: string,
+    symbol: string
+  ) => void;
+  fullPage?: boolean;
 }
 
 const TYPE_ITEMS: Array<SegmentedItem<TypeFilter>> = [
@@ -178,6 +185,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
   onChangeAnalyticsSettings,
   onRefresh,
   onSelectContract,
+  fullPage = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
@@ -456,7 +464,11 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
       </div>
 
       {/* Table */}
-      <div className="relative overflow-x-auto max-h-[520px] overflow-y-auto">
+      <div
+        className={`relative overflow-x-auto overflow-y-auto ${
+          fullPage ? "max-h-[calc(100vh-260px)] min-h-[420px]" : "max-h-[520px]"
+        }`}
+      >
         {error && (
           <div className="px-3 py-2 bg-[#EF5350]/10 border-b border-[#EF5350]/30 text-[11.5px] text-[#EF5350]">
             خطا در دریافت داده‌های دیده‌بان: {error}
@@ -595,20 +607,38 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                     ? "text-[#EF5350]"
                     : "text-[#E6EDF3]";
 
+                const contractHref = buildAppUrl("/", {
+                  u: item.ua_symbol,
+                  o: item.symbol,
+                });
+
                 return (
                   <tr
                     key={item.ins_code}
                     onClick={() =>
-                      onSelectContract(item.ua_ins_code, item.ins_code, item.symbol)
+                      onSelectContract(item.ua_ins_code, item.ua_symbol, item.ins_code, item.symbol)
                     }
-                    title={`کلیک برای بارگذاری ${item.symbol} (${item.ua_symbol}) در تابلو و نمودار بالای صفحه`}
+                    title={`کلیک برای بارگذاری ${item.symbol} (${item.ua_symbol}) در ترمینال (یا Ctrl+Click روی نماد برای تب جدید)`}
                     className={`border-b border-[#1B222F] hover:bg-[#1A2230] transition-colors whitespace-nowrap cursor-pointer ${
                       isSelected ? "bg-[#3B82F6]/15" : ""
                     }`}
                   >
                     <td className="py-1.5 px-2 text-right">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-semibold ${
+                      <a
+                        href={contractHref}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isPlainLeftClick(e)) {
+                            e.preventDefault();
+                            onSelectContract(
+                              item.ua_ins_code,
+                              item.ua_symbol,
+                              item.ins_code,
+                              item.symbol
+                            );
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-semibold transition-opacity hover:opacity-90 ${
                           isSelected
                             ? "bg-[#3B82F6] text-white"
                             : isCall
@@ -617,8 +647,14 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                         }`}
                       >
                         <span>{item.symbol}</span>
-                        {isSelected && <span className="text-[9.5px] opacity-90">فعال</span>}
-                      </span>
+                        {isSelected ? (
+                          <span className="text-[9.5px] opacity-90">فعال</span>
+                        ) : (
+                          <span className="text-[9.5px] opacity-70" aria-hidden="true">
+                            ↗
+                          </span>
+                        )}
+                      </a>
                     </td>
                     <td className="py-1.5 px-1.5 text-[#E6EDF3] font-medium">{item.ua_symbol}</td>
                     <td className="py-1.5 px-1">
