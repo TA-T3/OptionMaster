@@ -40,14 +40,13 @@ interface ChainContractChoice {
 
 type PresetId = "single" | "bull_call" | "bear_put" | "covered_call" | "straddle";
 
-function formatCompactRialsSigned(val: number): string {
-  if (!Number.isFinite(val) || Math.abs(val) < 1) return "0 ریال";
+function formatCompactSignedNum(val: number): string {
+  if (!Number.isFinite(val) || Math.abs(val) < 1) return "0";
   const sign = val > 0 ? "+" : "-";
   const abs = Math.abs(val);
-  if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2)}B ریال`;
-  if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(1)}M ریال`;
-  if (abs >= 1e3) return `${sign}${Math.round(abs).toLocaleString("en-US")} ریال`;
-  return `${sign}${Math.round(abs).toLocaleString("en-US")} ریال`;
+  if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(1)}M`;
+  return `${sign}${Math.round(abs).toLocaleString("en-US")}`;
 }
 
 function formatAxisPnl(val: number): string {
@@ -485,7 +484,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
   const svgW = 760;
   const svgH = 280;
   const padL = 56;
-  const padR = 16;
+  const padR = 24;
   const padT = 18;
   const padB = 28;
   const plotW = svgW - padL - padR;
@@ -643,7 +642,10 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
             {summary.isUnlimitedProfit ? (
               "نامحدود"
             ) : summary.maxProfit !== null ? (
-              <bdi dir="ltr">{formatCompactRialsSigned(summary.maxProfit)}</bdi>
+              <span className="inline-flex items-center gap-1">
+                <bdi dir="ltr">{formatCompactSignedNum(summary.maxProfit)}</bdi>
+                <span className="text-[11px] font-medium">ریال</span>
+              </span>
             ) : (
               "—"
             )}
@@ -656,7 +658,10 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
             {summary.isUnlimitedLoss ? (
               "نامحدود"
             ) : summary.maxLoss !== null ? (
-              <bdi dir="ltr">{formatCompactRialsSigned(summary.maxLoss)}</bdi>
+              <span className="inline-flex items-center gap-1">
+                <bdi dir="ltr">{formatCompactSignedNum(summary.maxLoss)}</bdi>
+                <span className="text-[11px] font-medium">ریال</span>
+              </span>
             ) : (
               "—"
             )}
@@ -688,16 +693,20 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               summary.scenarioT0Pnl >= 0 ? "text-[#26A69A]" : "text-[#EF5350]"
             }`}
           >
-            <bdi dir="ltr">{formatCompactRialsSigned(summary.scenarioT0Pnl)}</bdi>
+            <span className="inline-flex items-center gap-1">
+              <bdi dir="ltr">{formatCompactSignedNum(summary.scenarioT0Pnl)}</bdi>
+              <span className="text-[11px] font-medium">ریال</span>
+            </span>
           </div>
-          {(summary.scenarioReturnPct !== null || summary.monthlyReturnPct !== null) && (
+          {(summary.scenarioReturnPct !== null ||
+            (summary.monthlyReturnPct !== null && summary.monthlyReturnPct > 0.05)) && (
             <div className="text-[10px] text-[#8B949E] mt-0.5">
               {summary.scenarioReturnPct !== null && (
                 <span>
                   بازده: <bdi dir="ltr">{formatSignedPct(summary.scenarioReturnPct, 1)}</bdi>
                 </span>
               )}
-              {summary.monthlyReturnPct !== null && (
+              {summary.monthlyReturnPct !== null && summary.monthlyReturnPct > 0.05 && (
                 <span className="mr-1.5">
                   · ماهانه سررسید:{" "}
                   <bdi dir="ltr">{formatSignedPct(summary.monthlyReturnPct, 1)}</bdi>
@@ -714,7 +723,10 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               summary.netPremium >= 0 ? "text-[#26A69A]" : "text-[#E6EDF3]"
             }`}
           >
-            <bdi dir="ltr">{formatCompactRialsSigned(summary.netPremium)}</bdi>{" "}
+            <span className="inline-flex items-center gap-1">
+              <bdi dir="ltr">{formatCompactSignedNum(summary.netPremium)}</bdi>
+              <span className="text-[11px] font-medium">ریال</span>
+            </span>{" "}
             <span className="text-[10px] font-normal text-[#8B949E]">
               ({summary.netPremium >= 0 ? "دریافتی" : "پرداختی"})
             </span>
@@ -753,35 +765,44 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 data-testid="payoff-crosshair-readout"
                 className="flex flex-wrap items-center gap-2.5 px-2 py-1 rounded bg-[#161C27] border border-[#232B39] text-[10.5px] t-num"
               >
-                <span>
-                  پایه فرضی:{" "}
+                <span className="inline-flex items-center gap-1">
+                  <span>پایه فرضی:</span>
                   <bdi dir="ltr" className="text-[#E6EDF3] font-semibold">
-                    {formatInt(inspectedPoint.price)} ({formatSignedPct(inspectedPctDiff, 1)})
+                    {formatInt(inspectedPoint.price)}
+                  </bdi>
+                  <bdi dir="ltr" className="text-[#8B949E]">
+                    ({formatSignedPct(inspectedPctDiff, 1)})
                   </bdi>
                 </span>
-                <span>
-                  سررسید:{" "}
-                  <bdi
-                    dir="ltr"
-                    className={`font-semibold ${
+                <span className="inline-flex items-center gap-1">
+                  <span>سررسید:</span>
+                  <span
+                    className={`inline-flex items-center gap-1 font-semibold ${
                       inspectedPoint.expiryPnl >= 0 ? "text-[#26A69A]" : "text-[#EF5350]"
                     }`}
                   >
-                    {formatCompactRialsSigned(inspectedPoint.expiryPnl)}
-                    {inspectedExpiryPct !== null ? ` (${formatSignedPct(inspectedExpiryPct, 1)})` : ""}
-                  </bdi>
+                    <bdi dir="ltr">{formatCompactSignedNum(inspectedPoint.expiryPnl)}</bdi>
+                    <span>ریال</span>
+                    {inspectedExpiryPct !== null && (
+                      <bdi dir="ltr">({formatSignedPct(inspectedExpiryPct, 1)})</bdi>
+                    )}
+                  </span>
                 </span>
-                <span>
-                  T+{daysElapsed}:{" "}
-                  <bdi
-                    dir="ltr"
-                    className={`font-semibold ${
+                <span className="inline-flex items-center gap-1">
+                  <span>
+                    <bdi dir="ltr">T+{daysElapsed}</bdi>:
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 font-semibold ${
                       inspectedPoint.scenarioPnl >= 0 ? "text-[#38BDF8]" : "text-[#EF5350]"
                     }`}
                   >
-                    {formatCompactRialsSigned(inspectedPoint.scenarioPnl)}
-                    {inspectedT0Pct !== null ? ` (${formatSignedPct(inspectedT0Pct, 1)})` : ""}
-                  </bdi>
+                    <bdi dir="ltr">{formatCompactSignedNum(inspectedPoint.scenarioPnl)}</bdi>
+                    <span>ریال</span>
+                    {inspectedT0Pct !== null && (
+                      <bdi dir="ltr">({formatSignedPct(inspectedT0Pct, 1)})</bdi>
+                    )}
+                  </span>
                 </span>
               </div>
             )}
@@ -859,7 +880,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                     <text
                       x={x}
                       y={svgH - 8}
-                      textAnchor="middle"
+                      textAnchor={i === chartModel.xTicks.length - 1 ? "end" : "middle"}
                       fill="#8B949E"
                       fontSize="10"
                       direction="ltr"
@@ -994,7 +1015,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 setDaysElapsed(0);
                 setIvShiftPct(0);
               }}
-              className="text-[10.5px] text-[#3B82F6] hover:underline cursor-pointer"
+              className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:px-1 sm:py-0 rounded sm:rounded-none bg-[#161C27] sm:bg-transparent border border-[#232B39] sm:border-0 text-[11px] sm:text-[10.5px] text-[#3B82F6] hover:underline cursor-pointer inline-flex items-center justify-center"
             >
               بازنشانی سناریو
             </button>
@@ -1029,9 +1050,12 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
             <div>
               <div className="flex justify-between text-[#8B949E] mb-1 t-num">
                 <span>روزهای سپری‌شده تا سررسید</span>
-                <bdi dir="ltr" className="text-[#38BDF8] font-semibold">
-                  {daysElapsed} / {maxDte} روز
-                </bdi>
+                <span className="text-[#38BDF8] font-semibold inline-flex items-center gap-1">
+                  <bdi dir="ltr">
+                    {daysElapsed} / {maxDte}
+                  </bdi>
+                  <span>روز</span>
+                </span>
               </div>
               <input
                 type="range"
