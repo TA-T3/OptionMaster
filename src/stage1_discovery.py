@@ -23,10 +23,12 @@ from src.models import (
 BROWSER_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
     ),
-    "Accept": "application/json",
+    "Accept": "application/json, text/plain, */*",
     "Accept-Encoding": "gzip, deflate",
+    "Referer": "https://tsetmc.com/",
+    "Origin": "https://tsetmc.com",
 }
 
 
@@ -194,7 +196,7 @@ class OptionDiscoveryService:
                 data = self._http_get_json(f"/Instrument/GetInstrumentSearch/{encoded}")
                 return InstrumentSearchResponse.parse_obj(data).instrumentSearch
             except Exception:
-                self._use_fixtures = True
+                return []
 
         self._ensure_fixtures_loaded()
         all_items = InstrumentSearchResponse.parse_obj(
@@ -215,7 +217,7 @@ class OptionDiscoveryService:
                 data = self._http_get_json(f"/Instrument/GetInstrumentInfo/{ins_code}")
                 return InstrumentInfoResponse.parse_obj(data)
             except Exception:
-                self._use_fixtures = True
+                return None
 
         self._ensure_fixtures_loaded()
         info_map = self._fixture_cache["instrument_info.json"]

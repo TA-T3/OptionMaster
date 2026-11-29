@@ -20,8 +20,13 @@ TEHRAN_OFFSET_SECONDS = 3 * 3600 + 30 * 60  # +03:30 = 12,600s
 
 
 def _int_date_to_date(d_even: int) -> date:
-    d_str = f"{int(d_even):08d}"
-    return date(int(d_str[0:4]), int(d_str[4:6]), int(d_str[6:8]))
+    if not d_even or int(d_even) <= 0:
+        return date.today()
+    try:
+        d_str = f"{int(d_even):08d}"
+        return date(int(d_str[0:4]), int(d_str[4:6]), int(d_str[6:8]))
+    except (ValueError, TypeError):
+        return date.today()
 
 
 def _epoch_to_iso_pair(epoch_sec: int) -> Tuple[str, str]:
@@ -656,6 +661,7 @@ def build_option_chain(
     d_even: Optional[int] = None,
     settings: Optional[Settings] = None,
     include_expired: bool = True,
+    live_watch_rows: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Stage 5.3: Historical & Current Option Chain Builder.
@@ -722,15 +728,19 @@ def build_option_chain(
                     "trades": int(r[4]),
                 }
 
-    # Load best bid/ask from option_market_watch fixture if available
+    # Load best bid/ask from live_watch_rows if provided, else option_market_watch fixture
     bid_ask_map: Dict[str, Tuple[float, float]] = {}
-    watch_file = cfg.fixtures_dir / "option_market_watch.json"
-    watch_payload = (
-        json.loads(watch_file.read_text(encoding="utf-8"))
-        if watch_file.is_file()
-        else build_option_market_watch_fixture()
-    )
-    for w_row in watch_payload.get("instrumentOptMarketWatch", []):
+    if live_watch_rows is not None:
+        watch_rows_list = live_watch_rows
+    else:
+        watch_file = cfg.fixtures_dir / "option_market_watch.json"
+        watch_payload = (
+            json.loads(watch_file.read_text(encoding="utf-8"))
+            if watch_file.is_file()
+            else build_option_market_watch_fixture()
+        )
+        watch_rows_list = watch_payload.get("instrumentOptMarketWatch", [])
+    for w_row in watch_rows_list:
         c_code = str(w_row.get("insCode_C") or "")
         p_code = str(w_row.get("insCode_P") or "")
         if c_code:

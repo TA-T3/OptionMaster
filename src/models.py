@@ -21,17 +21,44 @@ class InstrumentSearchItem(BaseModel):
 class OptionMarketWatchRow(BaseModel):
     """Item in /Instrument/GetInstrumentOptionMarketWatch/0 -> instrumentOptMarketWatch."""
 
-    insCode_C: str
-    insCode_P: str
+    insCode_C: str = ""
+    insCode_P: str = ""
     uaInsCode: str
     contractSize: int = 1000
     strikePrice: float
     endDate: int
     remainedDay: int = 0
+    beginDate: Optional[str] = None
+    lval30_UA: Optional[str] = None
+    pClosing_UA: float = 0.0
+    pDrCotVal_UA: float = 0.0
+    priceYesterday_UA: float = 0.0
     pMeDem_C: float = 0.0
+    qTitMeDem_C: float = 0.0
     pMeOf_C: float = 0.0
+    qTitMeOf_C: float = 0.0
+    pDrCotVal_C: float = 0.0
+    pClosing_C: float = 0.0
+    priceYesterday_C: float = 0.0
+    qTotTran5J_C: float = 0.0
+    zTotTran_C: int = 0
+    qTotCap_C: float = 0.0
+    notionalValue_C: float = 0.0
+    oP_C: int = 0
+    yesterdayOP_C: int = 0
     pMeDem_P: float = 0.0
+    qTitMeDem_P: float = 0.0
     pMeOf_P: float = 0.0
+    qTitMeOf_P: float = 0.0
+    pDrCotVal_P: float = 0.0
+    pClosing_P: float = 0.0
+    priceYesterday_P: float = 0.0
+    qTotTran5J_P: float = 0.0
+    zTotTran_P: int = 0
+    qTotCap_P: float = 0.0
+    notionalValue_P: float = 0.0
+    oP_P: int = 0
+    yesterdayOP_P: int = 0
     lVal18AFC_C: Optional[str] = None
     lVal30_C: Optional[str] = None
     lVal18AFC_P: Optional[str] = None

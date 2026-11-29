@@ -27,9 +27,9 @@ def parse_tsetmc_timestamp(d_even: int, h_even: int) -> Tuple[str, str, int]:
 
     h_val = max(0, int(h_even))
     h_str = f"{h_val:06d}"
-    hour = int(h_str[0:2])
-    minute = int(h_str[2:4])
-    second = int(h_str[4:6])
+    hour = min(23, max(0, int(h_str[0:2])))
+    minute = min(59, max(0, int(h_str[2:4])))
+    second = min(59, max(0, int(h_str[4:6])))
 
     dt_tehran = datetime(year, month, day, hour, minute, second, tzinfo=IRAN_STANDARD_TZ)
     dt_utc = dt_tehran.astimezone(timezone.utc)
@@ -296,7 +296,7 @@ class TickCleaner:
         valid_ticks = [r for r in all_ticks if r["canceled"] == 0]
         canceled_ticks = [r for r in all_ticks if r["canceled"] != 0]
 
-        with sqlite3.connect(self.settings.state_db_path) as conn:
+        with sqlite3.connect(self.settings.state_db_path, timeout=15.0) as conn:
             conn.execute(
                 "DELETE FROM clean_ticks WHERE ins_code = ? AND d_even = ?",
                 (injected_ins, injected_date),
@@ -313,6 +313,14 @@ class TickCleaner:
                         p_tran, q_tit_tran, canceled, q_tit_ng_j, i_sens_var_p,
                         p_ph_sea_cot_j, p_pb_sea_cot_j, i_anu_tran, xq_var_pj_dr_prf
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(ins_code, d_even, n_tran) DO UPDATE SET
+                        h_even = excluded.h_even,
+                        ts_tehran = excluded.ts_tehran,
+                        ts_utc = excluded.ts_utc,
+                        ts_epoch = excluded.ts_epoch,
+                        p_tran = excluded.p_tran,
+                        q_tit_tran = excluded.q_tit_tran,
+                        canceled = excluded.canceled
                     """,
                     [
                         (
@@ -344,6 +352,14 @@ class TickCleaner:
                         p_tran, q_tit_tran, canceled, q_tit_ng_j, i_sens_var_p,
                         p_ph_sea_cot_j, p_pb_sea_cot_j, i_anu_tran, xq_var_pj_dr_prf
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(ins_code, d_even, n_tran) DO UPDATE SET
+                        h_even = excluded.h_even,
+                        ts_tehran = excluded.ts_tehran,
+                        ts_utc = excluded.ts_utc,
+                        ts_epoch = excluded.ts_epoch,
+                        p_tran = excluded.p_tran,
+                        q_tit_tran = excluded.q_tit_tran,
+                        canceled = excluded.canceled
                     """,
                     [
                         (
@@ -556,14 +572,20 @@ class ReconciliationEngine:
             )
             conn.commit()
 
-    def reconcile(self, start_date: Optional[int] = None) -> Dict[str, Any]:
+    def reconcile(
+        self,
+        start_date: Optional[int] = None,
+        only_crawled_days: bool = False,
+    ) -> Dict[str, Any]:
         """
-        Reconcile all traded days (z_tot_tran > 0 and d_even >= start_date) in `clean_daily`
+        Reconcile traded days (z_tot_tran > 0 and d_even >= start_date) in `clean_daily`
         against `clean_ticks` and persist results to `reconciliation_report`.
+        When `only_crawled_days=True`, only evaluates (ins_code, d_even) pairs that have
+        tick data or tick manifest records on disk (used during incremental live browsing).
         """
         min_date = int(start_date if start_date is not None else self.settings.tsetmc_start_date)
 
-        with sqlite3.connect(self.settings.state_db_path) as conn:
+        with sqlite3.connect(self.settings.state_db_path, timeout=15.0) as conn:
             daily_rows = conn.execute(
                 """
                 SELECT ins_code, d_even, z_tot_tran, q_tot_tran5j
@@ -599,6 +621,11 @@ class ReconciliationEngine:
             )
             for r in tick_agg_rows
         }
+
+        if only_crawled_days:
+            daily_rows = [
+                r for r in daily_rows if (str(r[0]), int(r[1])) in tick_map
+            ]
 
         report_rows: List[Dict[str, Any]] = []
         matched_days = 0

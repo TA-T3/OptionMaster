@@ -1,20 +1,24 @@
 """Stage 6: FastAPI Backend API & Zero-Dependency ASGI Test Client."""
 import asyncio
+from datetime import datetime
 import json
 import sqlite3
 import urllib.parse
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
 from src.config import Settings, get_settings
+from src.live_tsetmc import LiveTsetmcClient
 from src.seed import ensure_seeded
 from src.stage1_discovery import OptionDiscoveryService, normalize_persian
-from src.stage4_cleaning import ReconciliationEngine, TickCleaner
+from src.stage2_3_crawler_storage import RawStorageManager
+from src.stage4_cleaning import IRAN_STANDARD_TZ, ReconciliationEngine, TickCleaner
 from src.stage5_series import (
     SUPPORTED_TIMEFRAMES,
+    _init_stage5_tables,
     build_matched_option_ticks,
     build_ohlcv_candles,
     build_option_chain,
@@ -54,14 +58,22 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 """
 
 
-def create_app(settings: Optional[Settings] = None) -> FastAPI:
+def create_app(
+    settings: Optional[Settings] = None,
+    live_client_override: Optional[LiveTsetmcClient] = None,
+) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
+    live_client: Optional[LiveTsetmcClient] = (
+        live_client_override
+        if live_client_override is not None
+        else (None if cfg.tsetmc_use_fixtures else LiveTsetmcClient(cfg))
+    )
 
     application = FastAPI(
         title="TSETMC Options Market Tick-Data Platform API",
-        version="1.0.0",
-        description="Historical & Intraday Tick Data, ASOF JOIN Streams, OHLCV Candles, Option Chains, and Reconciliation API",
+        version="1.1.0",
+        description="Live & Historical TSETMC Options Terminal, Tick Data, ASOF JOIN Streams, OHLCV Candles, and Reconciliation API",
     )
 
     application.add_middleware(
@@ -72,12 +84,26 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         allow_headers=["*"],
     )
 
+    def _init_sqlite_schema() -> None:
+        cfg.ensure_dirs()
+        OptionDiscoveryService(cfg)
+        RawStorageManager(cfg)
+        TickCleaner(cfg)
+        ReconciliationEngine(cfg)
+        _init_stage5_tables(cfg)
+
     @application.on_event("startup")
     def _on_startup() -> None:
-        ensure_seeded(cfg)
+        if live_client is None:
+            ensure_seeded(cfg)
+        else:
+            _init_sqlite_schema()
 
     def _ensure_ready() -> None:
-        ensure_seeded(cfg)
+        if live_client is None:
+            ensure_seeded(cfg)
+        else:
+            _init_sqlite_schema()
 
     @application.get("/", response_class=HTMLResponse)
     def root_dashboard() -> HTMLResponse:
@@ -87,7 +113,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @application.get("/api/health")
     def get_health() -> Dict[str, Any]:
         _ensure_ready()
-        with sqlite3.connect(cfg.state_db_path) as conn:
+        with sqlite3.connect(cfg.state_db_path, timeout=15.0) as conn:
             ua_count = conn.execute(
                 "SELECT COUNT(*) FROM instruments WHERE instrument_type = 'underlying'"
             ).fetchone()[0]
@@ -102,21 +128,163 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             ).fetchone()[0]
 
         match_rate = round((matched_days / total_days) * 100.0, 2) if total_days > 0 else 100.0
+        data_source = "fixtures"
+        market_state_title = "آفلاین (داده‌های نمونه)"
+        is_market_open = False
+
+        if live_client is not None:
+            try:
+                omw = live_client.get_option_market_watch()
+                mo = live_client.get_market_overview()
+                ua_count = len(omw["underlyings"])
+                opt_count = len(omw["options_by_code"])
+                data_source = "live"
+                market_state_title = mo["tse"]["market_state_title"]
+                is_market_open = bool(mo["is_market_open"])
+            except Exception:
+                ensure_seeded(cfg)
+                data_source = "fixtures_fallback"
+
         return {
             "status": "ok",
+            "data_source": data_source,
             "underlyings_count": int(ua_count),
             "options_count": int(opt_count),
             "reconciliation_match_rate": match_rate,
             "meets_98_pct_target": bool(match_rate >= 98.0),
+            "market_state_title": market_state_title,
+            "is_market_open": is_market_open,
+        }
+
+    @application.get("/api/live/market-overview")
+    def get_live_market_overview() -> Dict[str, Any]:
+        _ensure_ready()
+        if live_client is not None:
+            try:
+                return live_client.get_market_overview()
+            except Exception as exc:
+                now_ir = datetime.now(IRAN_STANDARD_TZ)
+                return {
+                    "data_source": "offline",
+                    "error": str(exc),
+                    "tehran_time": now_ir.strftime("%H:%M:%S"),
+                    "tehran_date": int(now_ir.strftime("%Y%m%d")),
+                    "fetched_at_tehran": now_ir.isoformat(),
+                    "is_market_open": False,
+                    "tse": {
+                        "index_last_value": 0.0,
+                        "index_change": 0.0,
+                        "index_change_pct": 0.0,
+                        "equal_weighted_last_value": 0.0,
+                        "equal_weighted_change": 0.0,
+                        "equal_weighted_change_pct": 0.0,
+                        "market_state": "N",
+                        "market_state_title": "آفلاین",
+                        "market_value": 0.0,
+                        "trades_count": 0,
+                        "trade_volume": 0.0,
+                        "trade_value": 0.0,
+                        "activity_date": int(now_ir.strftime("%Y%m%d")),
+                        "activity_time": 0,
+                    },
+                    "ifb": {
+                        "index_last_value": 0.0,
+                        "index_change": 0.0,
+                        "index_change_pct": 0.0,
+                        "equal_weighted_last_value": 0.0,
+                        "equal_weighted_change": 0.0,
+                        "equal_weighted_change_pct": 0.0,
+                        "market_state": "N",
+                        "market_state_title": "آفلاین",
+                        "market_value": 0.0,
+                        "trades_count": 0,
+                        "trade_volume": 0.0,
+                        "trade_value": 0.0,
+                        "activity_date": int(now_ir.strftime("%Y%m%d")),
+                        "activity_time": 0,
+                    },
+                }
+
+        now_ir = datetime.now(IRAN_STANDARD_TZ)
+        return {
+            "data_source": "fixtures",
+            "tehran_time": now_ir.strftime("%H:%M:%S"),
+            "tehran_date": int(now_ir.strftime("%Y%m%d")),
+            "fetched_at_tehran": now_ir.isoformat(),
+            "is_market_open": False,
+            "tse": {
+                "index_last_value": 0.0,
+                "index_change": 0.0,
+                "index_change_pct": 0.0,
+                "equal_weighted_last_value": 0.0,
+                "equal_weighted_change": 0.0,
+                "equal_weighted_change_pct": 0.0,
+                "market_state": "N",
+                "market_state_title": "حالت نمونه (Offline)",
+                "market_value": 0.0,
+                "trades_count": 0,
+                "trade_volume": 0.0,
+                "trade_value": 0.0,
+                "activity_date": int(now_ir.strftime("%Y%m%d")),
+                "activity_time": 0,
+            },
+            "ifb": {
+                "index_last_value": 0.0,
+                "index_change": 0.0,
+                "index_change_pct": 0.0,
+                "equal_weighted_last_value": 0.0,
+                "equal_weighted_change": 0.0,
+                "equal_weighted_change_pct": 0.0,
+                "market_state": "N",
+                "market_state_title": "حالت نمونه (Offline)",
+                "market_value": 0.0,
+                "trades_count": 0,
+                "trade_volume": 0.0,
+                "trade_value": 0.0,
+                "activity_date": int(now_ir.strftime("%Y%m%d")),
+                "activity_time": 0,
+            },
+        }
+
+    @application.get("/api/live/instrument/{ins_code}")
+    def get_live_instrument(ins_code: str) -> Dict[str, Any]:
+        _ensure_ready()
+        if live_client is None:
+            raise HTTPException(status_code=503, detail="Live TSETMC client disabled (fixtures mode)")
+        try:
+            return live_client.get_instrument_live(ins_code)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"TSETMC live fetch failed: {exc}")
+
+    @application.post("/api/live/refresh")
+    def refresh_live_cache() -> Dict[str, Any]:
+        if live_client is not None:
+            live_client.clear_cache()
+        now_ir = datetime.now(IRAN_STANDARD_TZ)
+        return {
+            "status": "refreshed",
+            "tehran_time": now_ir.strftime("%H:%M:%S"),
+            "fetched_at_tehran": now_ir.isoformat(),
         }
 
     @application.get("/api/underlyings")
     def list_underlyings() -> Dict[str, Any]:
         _ensure_ready()
+        if live_client is not None:
+            try:
+                omw = live_client.get_option_market_watch()
+                return {
+                    "data_source": "live",
+                    "count": len(omw["underlyings"]),
+                    "underlyings": omw["underlyings"],
+                }
+            except Exception:
+                ensure_seeded(cfg)
+
         svc = OptionDiscoveryService(cfg)
         underlyings = svc.list_instruments(instrument_type="underlying")
 
-        with sqlite3.connect(cfg.state_db_path) as conn:
+        with sqlite3.connect(cfg.state_db_path, timeout=15.0) as conn:
             latest_rows = conn.execute(
                 """
                 SELECT cd.ins_code, cd.d_even, cd.p_closing, cd.p_dr_cot_val
@@ -162,7 +330,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                     "cgr_val_cot": u.cgr_val_cot,
                 }
             )
-        return {"count": len(items), "underlyings": items}
+        return {"data_source": "fixtures", "count": len(items), "underlyings": items}
 
     @application.get("/api/options")
     def list_options(
@@ -172,6 +340,30 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         q: Optional[str] = Query(default=None),
     ) -> Dict[str, Any]:
         _ensure_ready()
+        if live_client is not None:
+            try:
+                omw = live_client.get_option_market_watch()
+                opts = list(omw["options_by_code"].values())
+                if ua_ins_code:
+                    opts = [r for r in opts if r["ua_ins_code"] == str(ua_ins_code)]
+                if option_type:
+                    opt_t = option_type.lower().strip()
+                    opts = [r for r in opts if r["instrument_type"] == opt_t]
+                if not include_expired:
+                    opts = [r for r in opts if not r["is_expired"]]
+                if q:
+                    q_norm = normalize_persian(q)
+                    opts = [
+                        r
+                        for r in opts
+                        if q_norm in normalize_persian(r["symbol"])
+                        or q_norm in normalize_persian(r["full_name"])
+                        or q_norm in r["ins_code"]
+                    ]
+                return {"data_source": "live", "count": len(opts), "options": opts}
+            except Exception:
+                ensure_seeded(cfg)
+
         svc = OptionDiscoveryService(cfg)
         all_inst = svc.list_instruments()
         options = [r for r in all_inst if r.instrument_type in ("call", "put")]
@@ -194,6 +386,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             ]
 
         return {
+            "data_source": "fixtures",
             "count": len(options),
             "options": [r.dict() for r in options],
         }
@@ -205,12 +398,45 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         include_expired: bool = Query(default=True),
     ) -> Dict[str, Any]:
         _ensure_ready()
+        if live_client is not None:
+            try:
+                omw = live_client.get_option_market_watch()
+                ua_info = next(
+                    (u for u in omw["underlyings"] if u["ins_code"] == str(ua_ins_code)),
+                    None,
+                )
+                if ua_info is not None:
+                    daily_hist = live_client.get_daily_history(str(ua_ins_code))
+                    available_dates = sorted(
+                        {int(d["d_even"]) for d in daily_hist if int(d["z_tot_tran"]) > 0},
+                        reverse=True,
+                    )
+                    today_int = int(omw["today_date"])
+                    if today_int not in available_dates:
+                        available_dates = [today_int] + available_dates
+
+                    chain_rows = omw["chains_by_ua"].get(str(ua_ins_code), [])
+                    effective_d_even = int(d_even) if d_even is not None else today_int
+                    return {
+                        "data_source": "live",
+                        "ua_ins_code": str(ua_ins_code),
+                        "symbol": ua_info["symbol"],
+                        "full_name": ua_info["full_name"],
+                        "d_even": effective_d_even,
+                        "underlying_price": float(ua_info["latest_price"] or 0.0),
+                        "available_dates": available_dates[:60],
+                        "count": len(chain_rows),
+                        "chain": chain_rows,
+                    }
+            except Exception:
+                ensure_seeded(cfg)
+
         svc = OptionDiscoveryService(cfg)
         ua_inst = svc.get_instrument(ua_ins_code)
         if ua_inst is None:
             raise HTTPException(status_code=404, detail=f"Underlying instrument {ua_ins_code} not found")
 
-        with sqlite3.connect(cfg.state_db_path) as conn:
+        with sqlite3.connect(cfg.state_db_path, timeout=15.0) as conn:
             date_rows = conn.execute(
                 """
                 SELECT DISTINCT d_even
@@ -236,7 +462,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         underlying_price = chain_rows[0]["underlying_price"] if chain_rows else 0.0
 
         return {
-            "ua_ins_code": ua_ins.ins_code if (ua_ins := ua_inst) else ua_ins_code,
+            "data_source": "fixtures",
+            "ua_ins_code": ua_inst.ins_code,
             "symbol": ua_inst.symbol,
             "full_name": ua_inst.full_name,
             "d_even": int(effective_date),
@@ -253,6 +480,24 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         limit: int = Query(default=500, ge=1, le=5000),
     ) -> Dict[str, Any]:
         _ensure_ready()
+        if live_client is not None:
+            try:
+                eff_date, inst_type, live_ticks = live_client.get_live_matched_ticks(
+                    ins_code=ins_code,
+                    d_even=d_even,
+                    limit=limit,
+                )
+                return {
+                    "data_source": "live",
+                    "ins_code": ins_code,
+                    "instrument_type": inst_type,
+                    "effective_date": eff_date,
+                    "count": len(live_ticks),
+                    "ticks": live_ticks,
+                }
+            except Exception:
+                ensure_seeded(cfg)
+
         svc = OptionDiscoveryService(cfg)
         inst = svc.get_instrument(ins_code)
 
@@ -264,7 +509,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 params.append(int(d_even))
             params.append(int(limit))
 
-            with sqlite3.connect(cfg.state_db_path) as conn:
+            with sqlite3.connect(cfg.state_db_path, timeout=15.0) as conn:
                 rows = conn.execute(
                     f"""
                     SELECT ins_code, symbol, ua_ins_code, d_even, h_even, n_tran,
@@ -305,6 +550,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                     for r in rows
                 ]
             return {
+                "data_source": "fixtures",
                 "ins_code": ins_code,
                 "instrument_type": inst.instrument_type,
                 "count": len(ticks),
@@ -337,6 +583,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             for t in raw_ticks
         ]
         return {
+            "data_source": "fixtures",
             "ins_code": ins_code,
             "instrument_type": inst.instrument_type if inst else "underlying",
             "count": len(normalized),
@@ -356,13 +603,31 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 detail=f"Unsupported timeframe '{timeframe}'. Supported: {SUPPORTED_TIMEFRAMES}",
             )
 
+        if live_client is not None:
+            try:
+                eff_date, live_candles = live_client.get_live_candles(
+                    ins_code=ins_code,
+                    timeframe=timeframe,
+                    d_even=d_even,
+                )
+                return {
+                    "data_source": "live",
+                    "ins_code": ins_code,
+                    "timeframe": timeframe,
+                    "effective_date": eff_date,
+                    "count": len(live_candles),
+                    "candles": live_candles,
+                }
+            except Exception:
+                ensure_seeded(cfg)
+
         clauses = ["ins_code = ?", "timeframe = ?"]
         params: List[Any] = [str(ins_code), str(timeframe)]
         if d_even is not None:
             clauses.append("d_even = ?")
             params.append(int(d_even))
 
-        with sqlite3.connect(cfg.state_db_path) as conn:
+        with sqlite3.connect(cfg.state_db_path, timeout=15.0) as conn:
             rows = conn.execute(
                 f"""
                 SELECT ins_code, timeframe, d_even, bucket_epoch,
@@ -405,6 +670,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             ]
 
         return {
+            "data_source": "fixtures",
             "ins_code": ins_code,
             "timeframe": timeframe,
             "count": len(candles),
@@ -415,13 +681,28 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     def get_quality_report() -> Dict[str, Any]:
         _ensure_ready()
         engine = ReconciliationEngine(settings=cfg)
-        report = engine.reconcile()
+        report = engine.reconcile(only_crawled_days=(live_client is not None))
 
-        with sqlite3.connect(cfg.state_db_path) as conn:
+        with sqlite3.connect(cfg.state_db_path, timeout=15.0) as conn:
             sym_rows = conn.execute("SELECT ins_code, symbol, instrument_type FROM instruments").fetchall()
             canceled_cnt = conn.execute("SELECT COUNT(*) FROM canceled_ticks").fetchone()[0]
 
-        sym_map = {str(r[0]): (str(r[1]), str(r[2])) for r in sym_rows}
+        sym_map: Dict[str, tuple[str, str]] = {
+            str(r[0]): (str(r[1]), str(r[2])) for r in sym_rows
+        }
+        if live_client is not None:
+            try:
+                omw = live_client.get_option_market_watch()
+                for u in omw.get("underlyings", []):
+                    sym_map.setdefault(str(u["ins_code"]), (str(u["symbol"]), "underlying"))
+                for opt in omw.get("options_by_code", {}).values():
+                    sym_map.setdefault(
+                        str(opt["ins_code"]),
+                        (str(opt["symbol"]), str(opt["instrument_type"])),
+                    )
+            except Exception:
+                pass
+
         enriched_rows: List[Dict[str, Any]] = []
         for row in report["rows"]:
             sym, inst_type = sym_map.get(row["ins_code"], (row["ins_code"], "unknown"))
