@@ -25,6 +25,7 @@ import {
   SortAscIcon,
   SortDescIcon,
   SortNeutralIcon,
+  StarIcon,
   XIcon,
 } from "./ui/Icons";
 import { SegmentedControl, SegmentedItem } from "./ui/SegmentedControl";
@@ -75,6 +76,13 @@ interface MarketScreenerProps {
     symbol: string
   ) => void;
   fullPage?: boolean;
+  watchlistCount?: number;
+  isWatched?: (optionSymbol: string) => boolean;
+  onToggleWatch?: (item: {
+    optionSymbol: string;
+    underlying: string;
+    insCode?: string;
+  }) => void;
 }
 
 const TYPE_ITEMS: Array<SegmentedItem<TypeFilter>> = [
@@ -200,6 +208,9 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
   onRefresh,
   onSelectContract,
   fullPage = false,
+  watchlistCount = 0,
+  isWatched,
+  onToggleWatch,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
@@ -208,6 +219,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
   const [dteMaxStr, setDteMaxStr] = useState("");
   const [minValuePreset, setMinValuePreset] = useState<MinValuePreset>("0");
   const [onlyLiquid, setOnlyLiquid] = useState(false);
+  const [onlyWatchlist, setOnlyWatchlist] = useState(false);
   const [sortState, setSortState] = useState<SortState | null>({ key: "value", dir: "desc" });
   const [showAllRows, setShowAllRows] = useState(false);
 
@@ -286,6 +298,9 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
       if (onlyLiquid && (analytics.spreadPct === null || analytics.spreadPct >= 5)) {
         return false;
       }
+      if (onlyWatchlist && !isWatched?.(item.symbol)) {
+        return false;
+      }
       if (q) {
         const hay = `${item.symbol} ${item.ua_symbol} ${item.strike_price}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -312,6 +327,8 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
     dteMaxStr,
     minValuePreset,
     onlyLiquid,
+    onlyWatchlist,
+    isWatched,
     sortState,
   ]);
 
@@ -468,6 +485,23 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            data-testid="screener-watchlist-filter"
+            aria-pressed={onlyWatchlist}
+            onClick={() => setOnlyWatchlist((v) => !v)}
+            className={`px-2.5 md:px-2 min-h-[40px] md:min-h-0 md:h-6 rounded-md border inline-flex items-center gap-1 t-num transition-colors cursor-pointer whitespace-nowrap ${
+              onlyWatchlist
+                ? "bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/45"
+                : "bg-[#0E1422] text-[#CBD5E1] border-[#1E293B] hover:text-[#F59E0B] hover:border-[#F59E0B]/35"
+            }`}
+          >
+            <StarIcon className="w-3 h-3 text-[#F59E0B]" filled={onlyWatchlist || watchlistCount > 0} />
+            <span>
+              واچ‌لیست (<bdi dir="ltr">{watchlistCount}</bdi>)
+            </span>
+          </button>
 
           <TerminalSwitch
             checked={onlyLiquid}
@@ -650,37 +684,68 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                     }`}
                   >
                     <td className="py-1.5 px-2 text-right">
-                      <a
-                        href={contractHref}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isPlainLeftClick(e)) {
-                            e.preventDefault();
-                            onSelectContract(
-                              item.ua_ins_code,
-                              item.ua_symbol,
-                              item.ins_code,
-                              item.symbol
-                            );
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border font-semibold transition-opacity hover:opacity-90 ${
-                          isSelected
-                            ? "bg-[#00D294]/[0.18] text-[#34F5B5] border-[#00D294]/45"
-                            : isCall
-                            ? "border-transparent bg-[#00D294]/15 text-[#00D294]"
-                            : "border-transparent bg-[#FF667F]/15 text-[#FF667F]"
-                        }`}
-                      >
-                        <span>{item.symbol}</span>
-                        {isSelected ? (
-                          <span className="text-[9.5px] opacity-90">فعال</span>
-                        ) : (
-                          <span className="text-[9.5px] opacity-70" aria-hidden="true">
-                            ↗
-                          </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        {onToggleWatch && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleWatch({
+                                optionSymbol: item.symbol,
+                                underlying: item.ua_symbol,
+                                insCode: item.ins_code,
+                              });
+                            }}
+                            aria-pressed={Boolean(isWatched?.(item.symbol))}
+                            aria-label={
+                              isWatched?.(item.symbol)
+                                ? `حذف ${item.symbol} از واچ‌لیست`
+                                : `افزودن ${item.symbol} به واچ‌لیست`
+                            }
+                            className={`p-1 rounded transition-colors cursor-pointer ${
+                              isWatched?.(item.symbol)
+                                ? "text-[#F59E0B]"
+                                : "text-[#475569] hover:text-[#F59E0B]"
+                            }`}
+                          >
+                            <StarIcon
+                              className="w-3.5 h-3.5"
+                              filled={Boolean(isWatched?.(item.symbol))}
+                            />
+                          </button>
                         )}
-                      </a>
+                        <a
+                          href={contractHref}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isPlainLeftClick(e)) {
+                              e.preventDefault();
+                              onSelectContract(
+                                item.ua_ins_code,
+                                item.ua_symbol,
+                                item.ins_code,
+                                item.symbol
+                              );
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border font-semibold transition-opacity hover:opacity-90 ${
+                            isSelected
+                              ? "bg-[#00D294]/[0.18] text-[#34F5B5] border-[#00D294]/45"
+                              : isCall
+                              ? "border-transparent bg-[#00D294]/15 text-[#00D294]"
+                              : "border-transparent bg-[#FF667F]/15 text-[#FF667F]"
+                          }`}
+                        >
+                          <span>{item.symbol}</span>
+                          {isSelected ? (
+                            <span className="text-[9.5px] opacity-90">فعال</span>
+                          ) : (
+                            <span className="text-[9.5px] opacity-70" aria-hidden="true">
+                              ↗
+                            </span>
+                          )}
+                        </a>
+                      </div>
                     </td>
                     <td className="py-1.5 px-1.5 text-[#F8FAFC] font-medium">{item.ua_symbol}</td>
                     <td className="py-1.5 px-1">

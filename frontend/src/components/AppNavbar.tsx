@@ -33,6 +33,10 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
       query: activeQuery,
     },
     {
+      route: "/pulse",
+      label: "نبض بازار",
+    },
+    {
       route: "/screener",
       label: "دیده‌بان کل بازار",
       badge: screenerCount && screenerCount > 0 ? screenerCount : undefined,
@@ -83,7 +87,7 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
                 onNavigate(item.route, item.query ?? {});
               }
             }}
-            className={`min-h-[40px] md:min-h-0 md:h-7 px-2.5 shrink-0 rounded-md border text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294] ${
+            className={`min-h-[40px] md:min-h-0 md:h-7 px-2 xl:px-2.5 shrink-0 rounded-md border text-[11px] xl:text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294] ${
               active
                 ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
                 : "border-transparent text-[#CBD5E1] hover:text-[#F8FAFC] hover:bg-[#141C2E]"

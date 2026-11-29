@@ -17,10 +17,12 @@ import {
   LegSide,
   StrategyLeg,
 } from "../utils/payoffCalculator";
+import { useSavedStrategies } from "../hooks/useSavedStrategies";
 import { isPlainLeftClick } from "../utils/routerUtils";
+import { SavedStrategyRecord, suggestStrategyName } from "../utils/userStorage";
 import { MetricTooltip } from "./MetricTooltip";
 import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
-import { RefreshIcon, XIcon } from "./ui/Icons";
+import { BookmarkIcon, RefreshIcon, XIcon } from "./ui/Icons";
 import { SegmentedControl, SegmentedItem } from "./ui/SegmentedControl";
 import { TerminalSelect, TerminalSelectOption } from "./ui/TerminalSelect";
 import { TerminalSwitch } from "./ui/TerminalSwitch";
@@ -341,8 +343,80 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
   const [includeFees, setIncludeFees] = useState<boolean>(true);
   const [chartMode, setChartMode] = useState<PayoffChartMode>("payoff");
   const [hoverPrice, setHoverPrice] = useState<number | null>(null);
+  const { strategies, saveStrategy, removeStrategy } = useSavedStrategies();
+  const [saveOpen, setSaveOpen] = useState<boolean>(false);
+  const [savedListOpen, setSavedListOpen] = useState<boolean>(false);
+  const [strategyNameDraft, setStrategyNameDraft] = useState<string>("");
+  const saveRef = useRef<HTMLDivElement | null>(null);
+  const savedListRef = useRef<HTMLDivElement | null>(null);
   const lastSyncedKeyRef = useRef<string>("");
   const appliedExternalKeyRef = useRef<string>(externalStrategy?.key || "");
+
+  useEffect(() => {
+    if (!saveOpen && !savedListOpen) return;
+    const handlePointer = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (saveOpen && saveRef.current && target && !saveRef.current.contains(target)) {
+        setSaveOpen(false);
+      }
+      if (savedListOpen && savedListRef.current && target && !savedListRef.current.contains(target)) {
+        setSavedListOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSaveOpen(false);
+        setSavedListOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointer, true);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointer, true);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [saveOpen, savedListOpen]);
+
+  const handleOpenSavePopover = () => {
+    setSavedListOpen(false);
+    setStrategyNameDraft(suggestStrategyName(legs, uaSymbol));
+    setSaveOpen((v) => !v);
+  };
+
+  const handleConfirmSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = strategyNameDraft.trim() || suggestStrategyName(legs, uaSymbol);
+    saveStrategy({
+      name: clean,
+      underlying: uaSymbol || "",
+      legs,
+      includeFees,
+    });
+    setSaveOpen(false);
+  };
+
+  const handleLoadSavedStrategy = (record: SavedStrategyRecord) => {
+    onClearExternalStrategy?.();
+    lastSyncedKeyRef.current = `saved_${record.id}`;
+    setActivePreset(null);
+    setLegs(record.legs.map((l) => ({ ...l })));
+    setIncludeFees(record.includeFees);
+    setDaysElapsed(0);
+    setIvShiftPct(0);
+    const stockLeg = record.legs.find((l) => l.instrumentType === "stock" && l.premium > 0);
+    if (stockLeg) {
+      setScenarioSpot(Math.round(stockLeg.premium));
+    } else if (record.legs[0]?.strike > 0) {
+      setScenarioSpot(Math.round(record.legs[0].strike));
+    }
+    if (record.underlying && onChangeUnderlying && underlyings.length > 0) {
+      const match = underlyings.find((u) => u.symbol === record.underlying);
+      if (match && match.ins_code !== selectedUaInsCode) {
+        onChangeUnderlying(match.ins_code);
+      }
+    }
+    setSavedListOpen(false);
+  };
 
   const underlyingOptions = useMemo<TerminalSelectOption[]>(
     () =>
@@ -974,6 +1048,138 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
             </MetricTooltip>
           </div>
 
+          <div ref={saveRef} className="relative">
+            <button
+              type="button"
+              onClick={handleOpenSavePopover}
+              data-testid="save-strategy-btn"
+              aria-expanded={saveOpen}
+              className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#080C17] hover:bg-[#141C2E] text-[#F8FAFC] border border-[#1E293B] hover:border-[#00D294]/45 rounded-md text-[11px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+            >
+              <BookmarkIcon className="w-3.5 h-3.5 text-[#00D294]" />
+              <span>ذخیره استراتژی</span>
+            </button>
+
+            {saveOpen && (
+              <form
+                onSubmit={handleConfirmSave}
+                data-testid="save-strategy-popover"
+                className="absolute left-0 top-full mt-1.5 w-[260px] max-w-[calc(100vw-24px)] bg-[#111726] border border-[#283548] rounded-lg shadow-[0_14px_34px_rgba(0,0,0,0.7)] p-2.5 z-50 space-y-2 text-[11px]"
+              >
+                <div className="font-semibold text-[#F8FAFC]">ذخیره استراتژی فعلی</div>
+                <input
+                  type="text"
+                  value={strategyNameDraft}
+                  onChange={(e) => setStrategyNameDraft(e.target.value)}
+                  placeholder="نام استراتژی..."
+                  aria-label="نام استراتژی"
+                  data-testid="save-strategy-name-input"
+                  className="w-full h-9 md:h-7 px-2 bg-[#040710] border border-[#1E293B] focus:border-[#00D294] rounded-md text-[#F8FAFC] focus:outline-none"
+                />
+                <div className="flex items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSaveOpen(false)}
+                    className="px-2.5 h-8 md:h-6 rounded-md border border-[#1E293B] text-[#90A1B9] hover:text-[#F8FAFC] cursor-pointer"
+                  >
+                    انصراف
+                  </button>
+                  <button
+                    type="submit"
+                    data-testid="save-strategy-confirm-btn"
+                    className="px-2.5 h-8 md:h-6 rounded-md bg-[#00D294]/[0.18] text-[#34F5B5] border border-[#00D294]/45 font-medium cursor-pointer"
+                  >
+                    ثبت و ذخیره
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          <div ref={savedListRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setSaveOpen(false);
+                setSavedListOpen((v) => !v);
+              }}
+              data-testid="saved-strategies-btn"
+              aria-expanded={savedListOpen}
+              className={`px-2.5 min-h-[40px] md:min-h-0 md:h-7 rounded-md border text-[11px] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+                strategies.length > 0
+                  ? "bg-[#141C2E] text-[#F8FAFC] border-[#283548] hover:border-[#00D294]/45"
+                  : "bg-[#080C17] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC]"
+              }`}
+            >
+              <span>استراتژی‌های من</span>
+              <span className="px-1.5 py-0 text-[10px] rounded bg-[#080C17] border border-[#1E293B] text-[#00D294] t-num">
+                <bdi dir="ltr">{strategies.length}</bdi>
+              </span>
+            </button>
+
+            {savedListOpen && (
+              <div
+                data-testid="saved-strategies-popover"
+                className="absolute left-0 top-full mt-1.5 w-[285px] max-w-[calc(100vw-24px)] bg-[#111726] border border-[#283548] rounded-lg shadow-[0_14px_34px_rgba(0,0,0,0.7)] p-2 z-50 text-[11px]"
+              >
+                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#1E293B]">
+                  <span className="font-semibold text-[#F8FAFC]">
+                    استراتژی‌های ذخیره‌شده ({strategies.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSavedListOpen(false)}
+                    aria-label="بستن لیست استراتژی‌ها"
+                    className="p-0.5 text-[#90A1B9] hover:text-[#F8FAFC] cursor-pointer"
+                  >
+                    <XIcon className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {strategies.length === 0 ? (
+                  <div className="py-4 text-center text-[#64748B] text-[10.5px]">
+                    هنوز استراتژی ذخیره نشده است.
+                  </div>
+                ) : (
+                  <div className="max-h-60 overflow-y-auto space-y-1.5">
+                    {strategies.map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-md bg-[#080C17] border border-[#1E293B]/80"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[#F8FAFC] truncate">{rec.name}</div>
+                          <div className="text-[10px] text-[#90A1B9] t-num">
+                            {rec.underlying || "سفارشی"} · {rec.legs.length} پا
+                            {rec.includeFees ? " · با کارمزد" : ""}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleLoadSavedStrategy(rec)}
+                            data-testid={`load-saved-strategy-${rec.id}`}
+                            className="px-2 h-7 md:h-6 rounded bg-[#00D294]/15 text-[#34F5B5] border border-[#00D294]/40 text-[10.5px] font-medium cursor-pointer"
+                          >
+                            بارگذاری
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`حذف ${rec.name}`}
+                            onClick={() => removeStrategy(rec.id)}
+                            className="p-1 text-[#90A1B9] hover:text-[#FF667F] cursor-pointer"
+                          >
+                            <XIcon className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => applyPreset("single")}
@@ -1055,13 +1261,18 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
             <div className="text-[10px] text-[#90A1B9] mt-0.5">
               {summary.scenarioReturnPct !== null && (
                 <span>
-                  بازده: <bdi dir="ltr">{formatSignedPct(summary.scenarioReturnPct, 1)}</bdi>
+                  بازده:{" "}
+                  <bdi dir="ltr" className="inline-block">
+                    {`\u200E${formatSignedPct(summary.scenarioReturnPct, 1)}`}
+                  </bdi>
                 </span>
               )}
               {summary.monthlyReturnPct !== null && summary.monthlyReturnPct > 0.05 && (
                 <span className="mr-1.5">
                   · ماهانه سررسید:{" "}
-                  <bdi dir="ltr">{formatSignedPct(summary.monthlyReturnPct, 1)}</bdi>
+                  <bdi dir="ltr" className="inline-block">
+                    {`\u200E${formatSignedPct(summary.monthlyReturnPct, 1)}`}
+                  </bdi>
                 </span>
               )}
             </div>

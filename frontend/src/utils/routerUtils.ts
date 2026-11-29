@@ -1,7 +1,8 @@
-export type AppRoute = "/" | "/screener" | "/scanner" | "/payoff" | "/validation";
+export type AppRoute = "/" | "/pulse" | "/screener" | "/scanner" | "/payoff" | "/validation";
 
 export const VALID_ROUTES: readonly AppRoute[] = [
   "/",
+  "/pulse",
   "/screener",
   "/scanner",
   "/payoff",
@@ -29,7 +30,7 @@ export interface ClickEventLike {
 }
 
 /**
- * Normalize pathname to one of the 5 allowed SPA routes, falling back cleanly to "/".
+ * Normalize pathname to one of the 6 allowed SPA routes, falling back cleanly to "/".
  */
 export function normalizePathname(pathname: string): { route: AppRoute; isFallback: boolean } {
   const raw = (pathname || "/").trim().toLowerCase();
@@ -38,6 +39,7 @@ export function normalizePathname(pathname: string): { route: AppRoute; isFallba
 
   if (
     candidate === "/" ||
+    candidate === "/pulse" ||
     candidate === "/screener" ||
     candidate === "/scanner" ||
     candidate === "/payoff" ||

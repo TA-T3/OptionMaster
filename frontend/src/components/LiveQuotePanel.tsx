@@ -21,6 +21,7 @@ import {
 } from "../utils/optionAnalytics";
 import { isPlainLeftClick } from "../utils/routerUtils";
 import { MetricTooltip } from "./MetricTooltip";
+import { StarIcon } from "./ui/Icons";
 
 interface LiveQuotePanelProps {
   snapshot: InstrumentLiveSnapshot | null;
@@ -34,6 +35,8 @@ interface LiveQuotePanelProps {
   analyticsSettings?: OptionAnalyticsSettings;
   payoffHref?: string;
   onNavigatePayoff?: () => void;
+  isWatched?: boolean;
+  onToggleWatch?: () => void;
 }
 
 function formatThetaValue(thetaPerDay: number): string {
@@ -77,6 +80,8 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
   analyticsSettings = DEFAULT_ANALYTICS_SETTINGS,
   payoffHref,
   onNavigatePayoff,
+  isWatched = false,
+  onToggleWatch,
 }) => {
   const bestBid = snapshot?.best_limits?.[0]?.bid_price ?? 0;
   const bestAsk = snapshot?.best_limits?.[0]?.ask_price ?? 0;
@@ -184,6 +189,27 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
         </div>
 
         <div className="flex items-center gap-2 text-[11px] text-[#90A1B9] t-num whitespace-nowrap shrink-0">
+          {opt && onToggleWatch && (
+            <button
+              type="button"
+              data-testid="quote-watchlist-btn"
+              onClick={onToggleWatch}
+              aria-pressed={isWatched}
+              aria-label={
+                isWatched
+                  ? `حذف ${snapshot.symbol} از واچ‌لیست`
+                  : `افزودن ${snapshot.symbol} به واچ‌لیست`
+              }
+              title={isWatched ? "حذف از واچ‌لیست شخصی" : "افزودن به واچ‌لیست شخصی"}
+              className={`p-0.5 rounded-md border inline-flex items-center justify-center transition-colors cursor-pointer ${
+                isWatched
+                  ? "bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40"
+                  : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F59E0B] hover:border-[#F59E0B]/35"
+              }`}
+            >
+              <StarIcon className="w-3.5 h-3.5" filled={isWatched} />
+            </button>
+          )}
           {opt && payoffHref && (
             <a
               href={payoffHref}

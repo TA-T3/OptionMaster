@@ -13,6 +13,7 @@ import {
 import { CandlestickChart } from "./components/CandlestickChart";
 import { LiveQuotePanel } from "./components/LiveQuotePanel";
 import { MarketHeader } from "./components/MarketHeader";
+import { MarketPulse } from "./components/MarketPulse";
 import { MarketScreener } from "./components/MarketScreener";
 import { OptionChainTable } from "./components/OptionChainTable";
 import { ExternalPayoffStrategy, PayoffSimulator } from "./components/PayoffSimulator";
@@ -23,6 +24,7 @@ import { SegmentedControl, SegmentedItem } from "./components/ui/SegmentedContro
 import { TerminalSelect, TerminalSelectOption } from "./components/ui/TerminalSelect";
 import { TerminalSwitch } from "./components/ui/TerminalSwitch";
 import { useAppRouter } from "./hooks/useAppRouter";
+import { useWatchlist } from "./hooks/useWatchlist";
 import {
   InstrumentLiveSnapshot,
   MarketOverview,
@@ -94,6 +96,7 @@ function pickMostLiquidOption(chain: OptionChainRow[]): { insCode: string; symbo
 
 export const App: React.FC = () => {
   const router = useAppRouter();
+  const { watchlist, toggleWatch, removeWatch, isWatched } = useWatchlist();
   const isTerminalRoute = router.route === "/";
   const needsQuoteAndChain = router.route === "/" || router.route === "/payoff";
   const needsDailyHv =
@@ -451,7 +454,9 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (router.route !== "/screener" && router.route !== "/scanner") return;
+    if (router.route !== "/screener" && router.route !== "/scanner" && router.route !== "/pulse") {
+      return;
+    }
     const controller = new AbortController();
     void loadScreenerData(controller.signal);
     return () => controller.abort();
@@ -465,6 +470,7 @@ export const App: React.FC = () => {
         !selectedUa &&
         activeRoute !== "/screener" &&
         activeRoute !== "/scanner" &&
+        activeRoute !== "/pulse" &&
         activeRoute !== "/validation"
       ) {
         return;
@@ -486,7 +492,7 @@ export const App: React.FC = () => {
         // Always update lightweight market overview in header
         const moPromise = fetchMarketOverview(signal);
 
-        if (activeRoute === "/screener" || activeRoute === "/scanner") {
+        if (activeRoute === "/screener" || activeRoute === "/scanner" || activeRoute === "/pulse") {
           const [mo] = await Promise.all([moPromise, loadScreenerData(signal)]);
           if (signal.aborted) return;
           setMarketOverview(mo);
@@ -584,6 +590,7 @@ export const App: React.FC = () => {
       !selectedUa &&
       router.route !== "/screener" &&
       router.route !== "/scanner" &&
+      router.route !== "/pulse" &&
       router.route !== "/validation"
     ) {
       return;
@@ -692,6 +699,15 @@ export const App: React.FC = () => {
     setSelectedDate(undefined);
   }, []);
 
+  const handleSelectUnderlyingFromPulse = useCallback(
+    (uaInsCode: string, uaSymbol: string) => {
+      handleChangeUnderlying(uaInsCode);
+      router.navigate("/", { u: uaSymbol });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [handleChangeUnderlying, router]
+  );
+
   const handleSelectOption = useCallback((insCode: string, symbol: string) => {
     pendingUrlOptRef.current = undefined;
     urlSyncReadyRef.current = true;
@@ -759,6 +775,8 @@ export const App: React.FC = () => {
         activeQuery={activeQuery}
         onNavigate={(toRoute, nextQuery) => router.navigate(toRoute, nextQuery)}
         screenerCount={screenerItems.length}
+        watchlist={watchlist}
+        onRemoveWatch={removeWatch}
       />
 
       {/* Route 1: "/" — Live Terminal */}
@@ -899,6 +917,17 @@ export const App: React.FC = () => {
                   analyticsSettings={analyticsSettings}
                   payoffHref={payoffHref}
                   onNavigatePayoff={() => router.navigate("/payoff", activeQuery)}
+                  isWatched={Boolean(selectedOption.symbol && isWatched(selectedOption.symbol))}
+                  onToggleWatch={
+                    selectedOption.symbol
+                      ? () =>
+                          toggleWatch({
+                            optionSymbol: selectedOption.symbol,
+                            underlying: activeUaSymbol,
+                            insCode: selectedOption.insCode,
+                          })
+                      : undefined
+                  }
                 />
                 <CandlestickChart
                   title={`نمودار قرارداد اختیار: ${selectedOption.symbol || "—"}`}
@@ -938,6 +967,14 @@ export const App: React.FC = () => {
                   hvIsFallback={hvInfo.isFallback}
                   analyticsSettings={analyticsSettings}
                   onChangeAnalyticsSettings={handleAnalyticsSettingsChange}
+                  isWatched={isWatched}
+                  onToggleWatch={(optionSymbol, insCode) =>
+                    toggleWatch({
+                      optionSymbol,
+                      underlying: activeUaSymbol,
+                      insCode,
+                    })
+                  }
                 />
               )}
 
@@ -1013,7 +1050,25 @@ export const App: React.FC = () => {
         </>
       )}
 
-      {/* Route 2: "/screener" — Full-Page Market Screener */}
+      {/* Route 2: "/pulse" — Market Pulse Dashboard */}
+      {router.route === "/pulse" && (
+        <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
+          <section className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden min-w-0 max-w-full">
+            <MarketPulse
+              items={screenerItems}
+              loading={screenerLoading}
+              error={screenerError}
+              activeUaHv={hvInfo.hv}
+              riskFreeRate={analyticsSettings.riskFreeRatePct / 100}
+              onRefresh={() => void loadScreenerData()}
+              onSelectUnderlying={handleSelectUnderlyingFromPulse}
+              onSelectContract={handleSelectFromScreener}
+            />
+          </section>
+        </main>
+      )}
+
+      {/* Route 3: "/screener" — Full-Page Market Screener */}
       {router.route === "/screener" && (
         <main className="max-w-[1680px] w-full mx-auto px-3 py-3 flex-1 min-w-0 max-w-full">
           <section className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden min-w-0 max-w-full">
@@ -1030,6 +1085,9 @@ export const App: React.FC = () => {
               onChangeAnalyticsSettings={handleAnalyticsSettingsChange}
               onRefresh={() => void loadScreenerData()}
               onSelectContract={handleSelectFromScreener}
+              watchlistCount={watchlist.length}
+              isWatched={isWatched}
+              onToggleWatch={toggleWatch}
             />
           </section>
         </main>

@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { MarketOverview } from "../types";
 import { formatSignedPct } from "../utils/formatters";
 import { AppRoute, buildAppUrl, isPlainLeftClick, RouteQuery } from "../utils/routerUtils";
+import { WatchlistItem } from "../utils/userStorage";
 import { AppNavbar } from "./AppNavbar";
-import { ClockIcon, RefreshIcon, ShieldCheckIcon } from "./ui/Icons";
+import { ClockIcon, RefreshIcon, ShieldCheckIcon, StarIcon, XIcon } from "./ui/Icons";
 import { TerminalSelect, TerminalSelectOption } from "./ui/TerminalSelect";
 import { TerminalSwitch } from "./ui/TerminalSwitch";
 
@@ -22,6 +23,8 @@ interface MarketHeaderProps {
   activeQuery: RouteQuery;
   onNavigate: (route: AppRoute, query?: RouteQuery) => void;
   screenerCount?: number;
+  watchlist?: WatchlistItem[];
+  onRemoveWatch?: (optionSymbol: string) => void;
 }
 
 const REFRESH_OPTIONS: TerminalSelectOption[] = [
@@ -78,13 +81,35 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
   activeQuery,
   onNavigate,
   screenerCount,
+  watchlist = [],
+  onRemoveWatch,
 }) => {
   const [clock, setClock] = useState<string>(getLiveTehranClock());
+  const [watchOpen, setWatchOpen] = useState(false);
+  const watchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setClock(getLiveTehranClock()), 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!watchOpen) return;
+    const handlePointer = (e: PointerEvent) => {
+      if (watchRef.current && !watchRef.current.contains(e.target as Node)) {
+        setWatchOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setWatchOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointer, true);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointer, true);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [watchOpen]);
 
   const isLive = overview?.data_source === "live";
   const isMarketOpen = Boolean(overview?.is_market_open);
@@ -223,6 +248,124 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
                     {lastUpdatedLabel}
                   </span>
                 </>
+              )}
+            </div>
+
+            <div ref={watchRef} className="relative">
+              <button
+                type="button"
+                data-testid="header-watchlist-btn"
+                aria-expanded={watchOpen}
+                onClick={() => setWatchOpen((v) => !v)}
+                className={`min-h-[40px] md:min-h-0 md:h-6 px-2 rounded-md border inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294] ${
+                  watchlist.length > 0
+                    ? "bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/35 hover:bg-[#F59E0B]/20"
+                    : "bg-[#040710] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
+                }`}
+                title="واچ‌لیست شخصی قراردادهای نشان‌شده"
+              >
+                <StarIcon className="w-3 h-3 text-[#F59E0B]" filled={watchlist.length > 0} />
+                <span className="t-num">
+                  (<bdi dir="ltr">{watchlist.length}</bdi>)
+                </span>
+              </button>
+
+              {watchOpen && (
+                <div
+                  data-testid="header-watchlist-popover"
+                  className="absolute left-0 top-full mt-1.5 w-[270px] max-w-[calc(100vw-24px)] bg-[#111726] border border-[#283548] rounded-lg shadow-[0_14px_34px_rgba(0,0,0,0.7)] p-2 z-50 text-[11px]"
+                >
+                  <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#1E293B]">
+                    <span className="font-semibold text-[#F8FAFC] flex items-center gap-1.5">
+                      <StarIcon className="w-3.5 h-3.5 text-[#F59E0B]" filled />
+                      <span>واچ‌لیست شخصی ({watchlist.length})</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setWatchOpen(false)}
+                      aria-label="بستن واچ‌لیست"
+                      className="p-0.5 text-[#90A1B9] hover:text-[#F8FAFC] cursor-pointer"
+                    >
+                      <XIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {watchlist.length === 0 ? (
+                    <div className="py-4 text-center text-[#64748B] text-[10.5px]">
+                      هنوز قراردادی ستاره‌دار نشده است. روی ★ کنار هر نماد کلیک کنید.
+                    </div>
+                  ) : (
+                    <div className="max-h-60 overflow-y-auto space-y-1">
+                      {watchlist.map((item) => {
+                        const termHref = buildAppUrl("/", {
+                          u: item.underlying,
+                          o: item.optionSymbol,
+                        });
+                        const payHref = buildAppUrl("/payoff", {
+                          u: item.underlying,
+                          o: item.optionSymbol,
+                        });
+                        return (
+                          <div
+                            key={item.optionSymbol}
+                            className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-md bg-[#080C17] border border-[#1E293B]/80"
+                          >
+                            <a
+                              href={termHref}
+                              onClick={(e) => {
+                                if (isPlainLeftClick(e)) {
+                                  e.preventDefault();
+                                  setWatchOpen(false);
+                                  onNavigate("/", {
+                                    u: item.underlying,
+                                    o: item.optionSymbol,
+                                  });
+                                }
+                              }}
+                              className="min-w-0 flex-1 flex items-center gap-1.5 text-[#00D294] hover:text-[#34F5B5] font-semibold"
+                            >
+                              <span className="truncate">{item.optionSymbol}</span>
+                              {item.underlying && (
+                                <span className="text-[10px] text-[#90A1B9] font-normal shrink-0">
+                                  ({item.underlying})
+                                </span>
+                              )}
+                            </a>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <a
+                                href={payHref}
+                                onClick={(e) => {
+                                  if (isPlainLeftClick(e)) {
+                                    e.preventDefault();
+                                    setWatchOpen(false);
+                                    onNavigate("/payoff", {
+                                      u: item.underlying,
+                                      o: item.optionSymbol,
+                                    });
+                                  }
+                                }}
+                                title="باز کردن در شبیه‌ساز سود و زیان"
+                                className="px-1.5 py-0.5 rounded bg-[#141C2E] border border-[#1E293B] text-[10px] text-[#CBD5E1] hover:text-[#34F5B5] hover:border-[#00D294]/40"
+                              >
+                                شبیه‌ساز
+                              </a>
+                              {onRemoveWatch && (
+                                <button
+                                  type="button"
+                                  aria-label={`حذف ${item.optionSymbol} از واچ‌لیست`}
+                                  onClick={() => onRemoveWatch(item.optionSymbol)}
+                                  className="p-1 text-[#90A1B9] hover:text-[#FF667F] cursor-pointer"
+                                >
+                                  <XIcon className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 

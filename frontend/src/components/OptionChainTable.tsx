@@ -22,7 +22,7 @@ import { ChainHeatmap } from "./ChainHeatmap";
 import { ChainInsightsStrip } from "./ChainInsightsStrip";
 import { ChainOiChart } from "./ChainOiChart";
 import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
-import { SearchIcon, SortAscIcon, SortDescIcon, SortNeutralIcon, XIcon } from "./ui/Icons";
+import { SearchIcon, SortAscIcon, SortDescIcon, SortNeutralIcon, StarIcon, XIcon } from "./ui/Icons";
 import { SegmentedControl, SegmentedItem } from "./ui/SegmentedControl";
 import { TerminalSwitch } from "./ui/TerminalSwitch";
 
@@ -69,6 +69,8 @@ interface OptionChainTableProps {
   hvIsFallback?: boolean;
   analyticsSettings: OptionAnalyticsSettings;
   onChangeAnalyticsSettings: (next: OptionAnalyticsSettings) => void;
+  isWatched?: (optionSymbol: string) => boolean;
+  onToggleWatch?: (optionSymbol: string, insCode?: string) => void;
 }
 
 const MONEYNESS_ITEMS: Array<SegmentedItem<MoneynessFilter>> = [
@@ -374,6 +376,8 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
   hvIsFallback = false,
   analyticsSettings,
   onChangeAnalyticsSettings,
+  isWatched,
+  onToggleWatch,
 }) => {
   const [selectedExpiry, setSelectedExpiry] = useState<number | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -953,17 +957,44 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       {/* Call side */}
                       <td className={`py-1.5 px-1.5 ${callBg}`}>
                         {row.call_ins_code && row.call_symbol ? (
-                          <button
-                            type="button"
-                            onClick={() => onSelectOption(row.call_ins_code!, row.call_symbol!)}
-                            className={`px-2 py-0.5 rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                              isCallSelected
-                                ? "bg-[#00D294] text-[#040710]"
-                                : "bg-[#00D294]/15 text-[#00D294] hover:bg-[#00D294]/25"
-                            }`}
-                          >
-                            {row.call_symbol}
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            {onToggleWatch && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleWatch(row.call_symbol!, row.call_ins_code!);
+                                }}
+                                aria-pressed={Boolean(isWatched?.(row.call_symbol))}
+                                aria-label={
+                                  isWatched?.(row.call_symbol)
+                                    ? `حذف ${row.call_symbol} از واچ‌لیست`
+                                    : `افزودن ${row.call_symbol} به واچ‌لیست`
+                                }
+                                className={`p-0.5 rounded transition-colors cursor-pointer ${
+                                  isWatched?.(row.call_symbol)
+                                    ? "text-[#F59E0B]"
+                                    : "text-[#475569] hover:text-[#F59E0B]"
+                                }`}
+                              >
+                                <StarIcon
+                                  className="w-3 h-3"
+                                  filled={Boolean(isWatched?.(row.call_symbol))}
+                                />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onSelectOption(row.call_ins_code!, row.call_symbol!)}
+                              className={`px-2 py-0.5 rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                isCallSelected
+                                  ? "bg-[#00D294] text-[#040710]"
+                                  : "bg-[#00D294]/15 text-[#00D294] hover:bg-[#00D294]/25"
+                              }`}
+                            >
+                              {row.call_symbol}
+                            </button>
+                          </div>
                         ) : (
                           <span className="text-[#64748B]">—</span>
                         )}
@@ -1022,17 +1053,44 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       {/* Put side */}
                       <td className={`py-1.5 px-1.5 ${putBg}`}>
                         {row.put_ins_code && row.put_symbol ? (
-                          <button
-                            type="button"
-                            onClick={() => onSelectOption(row.put_ins_code!, row.put_symbol!)}
-                            className={`px-2 py-0.5 rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                              isPutSelected
-                                ? "bg-[#FF667F] text-[#040710]"
-                                : "bg-[#FF667F]/15 text-[#FF667F] hover:bg-[#FF667F]/25"
-                            }`}
-                          >
-                            {row.put_symbol}
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            {onToggleWatch && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleWatch(row.put_symbol!, row.put_ins_code!);
+                                }}
+                                aria-pressed={Boolean(isWatched?.(row.put_symbol))}
+                                aria-label={
+                                  isWatched?.(row.put_symbol)
+                                    ? `حذف ${row.put_symbol} از واچ‌لیست`
+                                    : `افزودن ${row.put_symbol} به واچ‌لیست`
+                                }
+                                className={`p-0.5 rounded transition-colors cursor-pointer ${
+                                  isWatched?.(row.put_symbol)
+                                    ? "text-[#F59E0B]"
+                                    : "text-[#475569] hover:text-[#F59E0B]"
+                                }`}
+                              >
+                                <StarIcon
+                                  className="w-3 h-3"
+                                  filled={Boolean(isWatched?.(row.put_symbol))}
+                                />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onSelectOption(row.put_ins_code!, row.put_symbol!)}
+                              className={`px-2 py-0.5 rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                isPutSelected
+                                  ? "bg-[#FF667F] text-[#040710]"
+                                  : "bg-[#FF667F]/15 text-[#FF667F] hover:bg-[#FF667F]/25"
+                              }`}
+                            >
+                              {row.put_symbol}
+                            </button>
+                          </div>
                         ) : (
                           <span className="text-[#64748B]">—</span>
                         )}
