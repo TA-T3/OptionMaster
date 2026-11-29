@@ -69,13 +69,13 @@ export const AnalyticsSettingsPopover: React.FC<AnalyticsSettingsPopoverProps> =
         aria-haspopup="dialog"
         data-testid="analytics-settings-trigger"
         title="تنظیمات مبنای قیمت و نرخ بهره بدون ریسک"
-        className={`min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#080C17] border rounded-md text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8] ${
+        className={`min-h-[40px] md:min-h-0 md:h-7 px-2.5 border rounded-md text-[11px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294] ${
           open
-            ? "border-[#2291F8] text-[#F8FAFC]"
-            : "border-[#1E293B] text-[#F8FAFC] hover:border-[#2291F8]/60"
+            ? "bg-[#00D294]/10 border-[#00D294]/45 text-[#34F5B5]"
+            : "bg-[#080C17] border-[#1E293B] text-[#F8FAFC] hover:border-[#00D294]/45"
         }`}
       >
-        <SlidersIcon className="w-3.5 h-3.5 text-[#2291F8]" />
+        <SlidersIcon className="w-3.5 h-3.5 text-[#2CE6AE]" />
         <span>تنظیمات تحلیل</span>
         <span className="inline-flex items-center gap-1 text-[10px] text-[#90A1B9] t-num">
           <span>{settings.priceBasis === "ask" ? "Ask" : "آخرین"}</span>
@@ -100,7 +100,7 @@ export const AnalyticsSettingsPopover: React.FC<AnalyticsSettingsPopoverProps> =
             <button
               type="button"
               onClick={() => onChange({ ...DEFAULT_ANALYTICS_SETTINGS })}
-              className="text-[10.5px] text-[#2291F8] hover:underline cursor-pointer"
+              className="text-[10.5px] text-[#2CE6AE] hover:underline cursor-pointer"
             >
               پیش‌فرض
             </button>
@@ -114,10 +114,10 @@ export const AnalyticsSettingsPopover: React.FC<AnalyticsSettingsPopoverProps> =
                 type="button"
                 onClick={() => setPriceBasis("last")}
                 data-testid="basis-last-btn"
-                className={`min-h-[34px] md:min-h-0 md:h-6 px-2 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`min-h-[34px] md:min-h-0 md:h-6 px-2 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
                   settings.priceBasis === "last"
-                    ? "bg-[#2291F8] text-white"
-                    : "text-[#90A1B9] hover:text-[#F8FAFC]"
+                    ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
+                    : "border-transparent text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
                 }`}
               >
                 آخرین معامله
@@ -126,10 +126,10 @@ export const AnalyticsSettingsPopover: React.FC<AnalyticsSettingsPopoverProps> =
                 type="button"
                 onClick={() => setPriceBasis("ask")}
                 data-testid="basis-ask-btn"
-                className={`min-h-[34px] md:min-h-0 md:h-6 px-2 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`min-h-[34px] md:min-h-0 md:h-6 px-2 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
                   settings.priceBasis === "ask"
-                    ? "bg-[#2291F8] text-white"
-                    : "text-[#90A1B9] hover:text-[#F8FAFC]"
+                    ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
+                    : "border-transparent text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
                 }`}
               >
                 بهترین عرضه (Ask)
@@ -159,7 +159,7 @@ export const AnalyticsSettingsPopover: React.FC<AnalyticsSettingsPopoverProps> =
                     const num = Number(e.target.value);
                     if (Number.isFinite(num)) setRiskFreeRatePct(num);
                   }}
-                  className="w-14 h-7 px-1.5 bg-[#080C17] border border-[#1E293B] focus:border-[#2291F8] rounded-md text-center text-[11.5px] text-[#F8FAFC] t-num focus:outline-none"
+                  className="w-14 h-7 px-1.5 bg-[#080C17] border border-[#1E293B] focus:border-[#00D294] rounded-md text-center text-[11.5px] text-[#F8FAFC] t-num focus:outline-none"
                 />
                 <span className="text-[#90A1B9] text-[11px]">%</span>
               </div>
@@ -172,7 +172,7 @@ export const AnalyticsSettingsPopover: React.FC<AnalyticsSettingsPopoverProps> =
               step={1}
               value={settings.riskFreeRatePct}
               onChange={(e) => setRiskFreeRatePct(Number(e.target.value))}
-              className="w-full accent-[#2291F8] cursor-pointer"
+              className="w-full accent-[#00D294] cursor-pointer"
             />
           </div>
 

@@ -49,10 +49,10 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(item.value)}
-            className={`${padClass} shrink-0 rounded-md font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8] ${
+            className={`${padClass} shrink-0 rounded-md border font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294] ${
               active
-                ? "bg-[#2291F8] text-white"
-                : "text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
+                ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
+                : "border-transparent text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
             }`}
           >
             <span>{item.label}</span>
@@ -60,7 +60,7 @@ export function SegmentedControl<T extends string>({
               <span
                 className={`px-1.5 py-0 text-[10px] rounded-md border t-num ${
                   active
-                    ? "bg-[#040710]/55 text-[#F8FAFC] border-[#040710]/75 font-semibold"
+                    ? "bg-[#00D294]/20 text-[#A7F3D0] border-[#00D294]/35 font-semibold"
                     : badgeToneClass(item.badgeTone)
                 }`}
               >

@@ -208,7 +208,7 @@ export const MetricTooltip: React.FC<MetricTooltipProps> = ({
         onBlur={closeTooltip}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
-        className={`outline-none focus-visible:ring-1 focus-visible:ring-[#2291F8]/70 rounded-sm ${
+        className={`outline-none focus-visible:ring-1 focus-visible:ring-[#00D294]/70 rounded-sm ${
           disableClickToggle ? "" : "cursor-help"
         } ${className}`}
       >
@@ -306,7 +306,7 @@ export const ANALYTICAL_HEADER_TOOLTIPS: Record<
           1%
         </bdi>{" "}
         نوسان سهم پایه؛ مثلاً{" "}
-        <bdi dir="ltr" className="text-[#2291F8] font-medium">
+        <bdi dir="ltr" className="text-[#2DD4BF] font-medium">
           5.0x
         </bdi>{" "}
         یعنی با{" "}

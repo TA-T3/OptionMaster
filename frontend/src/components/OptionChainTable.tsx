@@ -205,7 +205,7 @@ const SortHeaderButton: React.FC<SortHeaderButtonProps> = ({
       onClick={() => onToggleSort(sortKey, defaultDir)}
       title={tooltip ? undefined : title}
       className={`inline-flex items-center justify-center gap-0.5 cursor-pointer select-none transition-colors hover:text-[#F8FAFC] ${
-        active ? "text-[#2291F8]" : ""
+        active ? "text-[#34F5B5]" : ""
       } ${className}`}
     >
       <span className={tooltip ? "underline decoration-dotted underline-offset-[3px] decoration-current/40" : undefined}>
@@ -314,7 +314,7 @@ function renderAnalyticsSideCells(
       </td>
       <td className={`py-1.5 px-1 ${cellBg}`}>
         {analytics.effectiveLeverage !== null ? (
-          <bdi dir="ltr" className="text-[#2291F8] font-semibold">
+          <bdi dir="ltr" className="text-[#2DD4BF] font-semibold">
             {analytics.effectiveLeverage.toFixed(1)}x
           </bdi>
         ) : (
@@ -583,7 +583,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="جستجوی نماد یا اعمال..."
               aria-label="جستجو در زنجیره اختیار"
-              className="h-10 md:h-7 pr-8 pl-6 bg-[#080C17] border border-[#1E293B] focus:border-[#2291F8] rounded-md text-[11.5px] text-[#F8FAFC] placeholder-[#64748B] w-44 focus:outline-none"
+              className="h-10 md:h-7 pr-8 pl-6 bg-[#080C17] border border-[#1E293B] focus:border-[#00D294] rounded-md text-[11.5px] text-[#F8FAFC] placeholder-[#64748B] w-44 focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -635,8 +635,8 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
             onClick={() => setSelectedExpiry("ALL")}
             className={`px-2.5 md:px-2 min-h-[38px] md:min-h-0 py-1 md:py-0.5 rounded-md border t-num transition-colors cursor-pointer ${
               selectedExpiry === "ALL"
-                ? "bg-[#2291F8] text-white border-[#2291F8]"
-                : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC]"
+                ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
+                : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
             }`}
           >
             همه ({chain.length})
@@ -648,8 +648,8 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
               onClick={() => setSelectedExpiry(endDate)}
               className={`px-2.5 md:px-2 min-h-[38px] md:min-h-0 py-1 md:py-0.5 rounded-md border t-num transition-colors cursor-pointer ${
                 selectedExpiry === endDate
-                  ? "bg-[#2291F8] text-white border-[#2291F8]"
-                  : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC]"
+                  ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
+                  : "bg-[#0E1422] text-[#90A1B9] border-[#1E293B] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
               }`}
             >
               {formatJalaliDate(endDate)} ({dte} روز)

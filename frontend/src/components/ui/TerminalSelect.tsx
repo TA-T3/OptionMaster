@@ -116,7 +116,7 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((v) => !v)}
-        className="w-full h-10 md:h-7 px-2.5 bg-[#141C2E] hover:bg-[#1A243B] border border-[#1E293B] hover:border-[#283548] rounded-md text-[11.5px] text-[#F8FAFC] flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8]"
+        className="w-full h-10 md:h-7 px-2.5 bg-[#141C2E] hover:bg-[#1A243B] border border-[#1E293B] hover:border-[#283548] rounded-md text-[11.5px] text-[#F8FAFC] flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294]"
       >
         <span className="truncate flex items-center gap-1.5">
           <span className="font-medium">{selectedOption ? selectedOption.label : placeholder}</span>
@@ -149,7 +149,7 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
                     setActiveIdx(0);
                   }}
                   placeholder={searchPlaceholder}
-                  className="w-full h-7 pr-7 pl-6 bg-[#080C17] border border-[#1E293B] focus:border-[#2291F8] rounded-md text-[11.5px] text-[#F8FAFC] placeholder-[#64748B] focus:outline-none"
+                  className="w-full h-7 pr-7 pl-6 bg-[#080C17] border border-[#1E293B] focus:border-[#00D294] rounded-md text-[11.5px] text-[#F8FAFC] placeholder-[#64748B] focus:outline-none"
                 />
                 {query && (
                   <button
@@ -185,7 +185,7 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
                     }}
                     className={`w-full px-2.5 py-2.5 md:py-1.5 text-right text-[11.5px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-[#2291F8]/15 text-[#F8FAFC]"
+                        ? "bg-[#00D294]/[0.14] text-[#34F5B5]"
                         : isActive
                         ? "bg-[#141C2E] text-[#F8FAFC]"
                         : "text-[#CBD5E1] hover:bg-[#141C2E]"
@@ -203,7 +203,7 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
                           {opt.badge}
                         </span>
                       )}
-                      {isSelected && <CheckIcon className="w-3.5 h-3.5 text-[#2291F8]" />}
+                      {isSelected && <CheckIcon className="w-3.5 h-3.5 text-[#00D294]" />}
                     </span>
                   </button>
                 );

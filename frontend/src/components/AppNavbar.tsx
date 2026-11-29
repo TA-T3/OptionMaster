@@ -60,7 +60,7 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
         const active = currentRoute === item.route;
         const href = buildAppUrl(item.route, item.query);
         const badgeCls = active
-          ? "bg-[#040710]/55 text-[#F8FAFC] border-[#040710]/75 font-semibold"
+          ? "bg-[#00D294]/20 text-[#A7F3D0] border-[#00D294]/35 font-semibold"
           : item.badgeTone === "bull"
           ? "bg-[#00D294]/15 text-[#00D294] border-[#00D294]/30"
           : item.badgeTone === "warn"
@@ -79,10 +79,10 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({
                 onNavigate(item.route, item.query ?? {});
               }
             }}
-            className={`min-h-[40px] md:min-h-0 md:h-7 px-2.5 shrink-0 rounded-md text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8] ${
+            className={`min-h-[40px] md:min-h-0 md:h-7 px-2.5 shrink-0 rounded-md border text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294] ${
               active
-                ? "bg-[#2291F8] text-white"
-                : "text-[#CBD5E1] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
+                ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45 shadow-[0_0_12px_-4px_rgba(0,210,148,0.35)]"
+                : "border-transparent text-[#CBD5E1] hover:text-[#F8FAFC] hover:bg-[#141C2E]"
             }`}
           >
             <span>{item.label}</span>

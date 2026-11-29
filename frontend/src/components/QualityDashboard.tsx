@@ -80,7 +80,7 @@ export const QualityDashboard: React.FC<QualityDashboardProps> = ({
                   onNavigateTerminal();
                 }
               }}
-              className="min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#080C17] border border-[#1E293B] hover:border-[#2291F8] rounded-md text-[11px] text-[#F8FAFC] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+              className="min-h-[40px] md:min-h-0 md:h-7 px-2.5 bg-[#080C17] border border-[#1E293B] hover:border-[#00D294]/45 hover:text-[#34F5B5] rounded-md text-[11px] text-[#F8FAFC] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
             >
               <span>← بازگشت به ترمینال زنده</span>
             </a>
@@ -114,7 +114,7 @@ export const QualityDashboard: React.FC<QualityDashboardProps> = ({
         </div>
         <div className="py-2.5 px-3">
           <div className="text-[11px] text-[#90A1B9]">معاملات ابطال‌شده</div>
-          <div className="text-[16px] font-bold text-[#2291F8] mt-0.5">
+          <div className="text-[16px] font-bold text-[#2DD4BF] mt-0.5">
             {formatInt(report.canceled_trades_count)}
           </div>
         </div>

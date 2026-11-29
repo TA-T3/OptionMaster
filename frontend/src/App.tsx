@@ -792,7 +792,7 @@ export const App: React.FC = () => {
                 )}
                 <span>
                   پایه فعال:{" "}
-                  <strong className="text-[#2291F8] font-semibold">
+                  <strong className="text-[#2DD4BF] font-semibold">
                     {activeUaSymbol || "—"}
                   </strong>
                 </span>
@@ -890,7 +890,7 @@ export const App: React.FC = () => {
                 <div className="relative overflow-x-auto max-h-[460px] overflow-y-auto">
                   {ticksLoading && (
                     <div className="px-3 py-1.5 bg-[#080C17] border-b border-[#1E293B] text-[11px] text-[#90A1B9] flex items-center gap-2">
-                      <span className="inline-block w-3 h-3 rounded-full border-2 border-[#2291F8] border-t-transparent animate-spin" />
+                      <span className="inline-block w-3 h-3 rounded-full border-2 border-[#00D294] border-t-transparent animate-spin" />
                       <span>در حال بروزرسانی ریزمعاملات...</span>
                     </div>
                   )}
@@ -901,7 +901,7 @@ export const App: React.FC = () => {
                         <th className="py-2 px-3 font-medium">ساعت معامله</th>
                         <th className="py-2 px-3 font-medium">قیمت اختیار</th>
                         <th className="py-2 px-3 font-medium">حجم</th>
-                        <th className="py-2 px-3 font-medium text-[#2291F8]">قیمت همزمان پایه</th>
+                        <th className="py-2 px-3 font-medium text-[#2DD4BF]">قیمت همزمان پایه</th>
                         <th className="py-2 px-3 font-medium">وضعیت</th>
                       </tr>
                     </thead>
@@ -926,7 +926,7 @@ export const App: React.FC = () => {
                               {formatInt(t.price)}
                             </td>
                             <td className="py-1.5 px-3 text-[#F8FAFC]">{formatInt(t.volume)}</td>
-                            <td className="py-1.5 px-3 text-[#2291F8] font-semibold">
+                            <td className="py-1.5 px-3 text-[#2DD4BF] font-semibold">
                               {t.underlying_price !== null ? formatInt(t.underlying_price) : "—"}
                             </td>
                             <td className="py-1.5 px-3">

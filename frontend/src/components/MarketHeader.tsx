@@ -150,7 +150,7 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
             onClick={onManualRefresh}
             disabled={isRefreshing}
             aria-label="بروزرسانی فوری"
-            className="h-10 md:h-7 px-3 md:px-2.5 bg-[#141C2E] hover:bg-[#1A243B] border border-[#1E293B] hover:border-[#283548] disabled:opacity-50 text-[#F8FAFC] rounded-md text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8]"
+            className="h-10 md:h-7 px-3 md:px-2.5 bg-[#141C2E] hover:bg-[#1A243B] border border-[#1E293B] hover:border-[#00D294]/40 disabled:opacity-50 text-[#F8FAFC] rounded-md text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294]"
           >
             <RefreshIcon className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
             <span>بروزرسانی</span>
@@ -236,7 +236,7 @@ export const MarketHeader: React.FC<MarketHeaderProps> = ({
                     onNavigate("/validation", {});
                   }
                 }}
-                className={`h-8 md:h-6 px-2 rounded-md border inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2291F8] ${
+                className={`h-8 md:h-6 px-2 rounded-md border inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D294] ${
                   meetsTarget
                     ? "bg-[#00D294]/10 text-[#00D294] border-[#00D294]/30 hover:bg-[#00D294]/20"
                     : "bg-[#FF667F]/10 text-[#FF667F] border-[#FF667F]/30 hover:bg-[#FF667F]/20"

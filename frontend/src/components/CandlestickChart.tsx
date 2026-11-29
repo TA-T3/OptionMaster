@@ -273,7 +273,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     });
 
     const ffillSeries = chart.addLineSeries({
-      color: "#2291F8",
+      color: "#38BDF8",
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
@@ -286,7 +286,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     });
 
     const volumeSeries = chart.addHistogramSeries({
-      color: "#2291F8",
+      color: "#2DD4BF",
       priceFormat: { type: "volume" },
       priceScaleId: "",
       priceLineVisible: false,
@@ -490,7 +490,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
                 onClick={() => handleZoom(0.75)}
                 aria-label="بزرگنمایی نمودار"
                 title="بزرگنمایی"
-                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#2291F8]"
+                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D294]"
               >
                 <ZoomInIcon className="w-3.5 h-3.5" />
               </button>
@@ -499,7 +499,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
                 onClick={() => handleZoom(1.33)}
                 aria-label="کوچکنمایی نمودار"
                 title="کوچکنمایی"
-                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#2291F8]"
+                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D294]"
               >
                 <ZoomOutIcon className="w-3.5 h-3.5" />
               </button>
@@ -508,7 +508,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
                 onClick={handleResetZoom}
                 aria-label="بازنشانی زوم نمودار"
                 title="نمایش کل بازه"
-                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#2291F8]"
+                className="p-2.5 md:p-1 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center rounded-md text-[#90A1B9] hover:text-[#F8FAFC] hover:bg-[#141C2E] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D294]"
               >
                 <ResetZoomIcon className="w-3.5 h-3.5" />
               </button>
@@ -535,7 +535,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
             className="absolute inset-0 z-20 flex items-center justify-center bg-[#0E1422]/70 backdrop-blur-[1px]"
           >
             <div className="inline-flex items-center gap-2 text-[11.5px] text-[#F8FAFC] bg-[#111726] border border-[#283548] px-3 py-1.5 rounded-md shadow-lg">
-              <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[#2291F8] border-t-transparent animate-spin" />
+              <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[#00D294] border-t-transparent animate-spin" />
               <span>در حال بارگذاری نمودار...</span>
             </div>
           </div>

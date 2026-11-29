@@ -136,7 +136,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
   const opt = snapshot.option_info;
   const valFormatted = formatValueRials(snapshot.value);
   const topBorder =
-    accent === "bull" ? "border-t-2 border-t-[#00D294]" : "border-t-2 border-t-[#2291F8]";
+    accent === "bull" ? "border-t-2 border-t-[#00D294]" : "border-t-2 border-t-[#2DD4BF]";
 
   return (
     <section
@@ -147,7 +147,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
       {isUpdating && (
         <div
           aria-hidden="true"
-          className="absolute top-0 inset-x-0 h-[2px] bg-[#2291F8]/80 animate-pulse z-20"
+          className="absolute top-0 inset-x-0 h-[2px] bg-[#00D294]/70 animate-pulse z-20"
         />
       )}
 
@@ -195,7 +195,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
                 }
               }}
               title="باز کردن این قرارداد در شبیه‌ساز سود و زیان (Ctrl+Click برای تب جدید)"
-              className="px-2 py-0.5 rounded-md bg-[#2291F8]/15 hover:bg-[#2291F8]/25 text-[#38BDF8] border border-[#2291F8]/35 text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+              className="px-2 py-0.5 rounded-md bg-[#00D294]/10 hover:bg-[#00D294]/[0.18] text-[#2CE6AE] border border-[#00D294]/35 text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors"
             >
               <span>شبیه‌سازی سود/زیان</span>
               <span aria-hidden="true">↗</span>
@@ -261,7 +261,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
               {formatCompactCount(snapshot.volume)}
             </span>
           </div>
-          <div className="text-[10.5px] text-[#2291F8] font-medium t-num whitespace-nowrap">
+          <div className="text-[10.5px] text-[#2DD4BF] font-medium t-num whitespace-nowrap">
             <bdi dir="ltr" className="inline-block">
               {valFormatted.num}
             </bdi>{" "}
@@ -281,7 +281,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
         {opt ? (
           <>
             <span>
-              اعمال: <span className="text-[#2291F8] font-semibold">{formatInt(opt.strike_price)}</span>
+              اعمال: <span className="text-[#2DD4BF] font-semibold">{formatInt(opt.strike_price)}</span>
             </span>
             <span>
               سررسید: <span className="text-[#F8FAFC]">{formatJalaliDate(opt.end_date)}</span>{" "}
@@ -412,7 +412,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
                 1%
               </bdi>{" "}
               تغییر قیمت {uaName}، قیمت این قرارداد تقریباً{" "}
-              <bdi dir="ltr" className="text-[#2291F8] font-medium">
+              <bdi dir="ltr" className="text-[#2DD4BF] font-medium">
                 {a.effectiveLeverage.toFixed(1)}%
               </bdi>{" "}
               تغییر می‌کند.
@@ -542,7 +542,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
             <MetricTooltip title="اهرم واقعی" content={levTooltipContent}>
               <span className="whitespace-nowrap">
                 <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">اهرم</span>:{" "}
-                <bdi dir="ltr" className={`font-semibold ${a.effectiveLeverage !== null ? "text-[#2291F8]" : "text-[#64748B]"}`}>
+                <bdi dir="ltr" className={`font-semibold ${a.effectiveLeverage !== null ? "text-[#2DD4BF]" : "text-[#64748B]"}`}>
                   {levStr}
                 </bdi>
               </span>
@@ -656,7 +656,7 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
           >
             <span className="whitespace-nowrap">
               <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">مبنای تحلیل</span>:{" "}
-              <span className="text-[#2291F8] font-medium">
+              <span className="text-[#2CE6AE] font-medium">
                 {analyticsSettings.priceBasis === "ask" ? "بهترین عرضه (Ask)" : "آخرین معامله"}
               </span>
             </span>

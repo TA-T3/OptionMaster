@@ -15,7 +15,10 @@
   --text-muted: #64748b;
   --bull: #00d294;
   --bear: #ff667f;
-  --accent: #2291f8;
+  --accent: #00d294;
+  --accent-teal: #2dd4bf;
+  --accent-soft: rgba(0, 210, 148, 0.14);
+  --accent-text: #34f5b5;
   --indigo: #625fff;
   --warn: #f59e0b;
   color-scheme: dark;
