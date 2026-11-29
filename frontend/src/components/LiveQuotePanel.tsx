@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { InstrumentLiveSnapshot } from "../types";
 import {
   formatCompactCount,
@@ -10,6 +10,14 @@ import {
   formatSignedPct,
   formatValueRials,
 } from "../utils/formatters";
+import {
+  computeOptionAnalytics,
+  DEFAULT_ANALYTICS_SETTINGS,
+  DEFAULT_HIST_VOLATILITY,
+  LiquidityStatus,
+  OptionAnalyticsSettings,
+  resolveOptionPrice,
+} from "../utils/optionAnalytics";
 
 interface LiveQuotePanelProps {
   snapshot: InstrumentLiveSnapshot | null;
@@ -17,6 +25,28 @@ interface LiveQuotePanelProps {
   accent?: "accent" | "bull";
   loading?: boolean;
   isUpdating?: boolean;
+  underlyingPrice?: number;
+  histVolatility?: number;
+  analyticsSettings?: OptionAnalyticsSettings;
+}
+
+function formatThetaValue(thetaPerDay: number): string {
+  const safe = Math.abs(thetaPerDay) < 0.05 ? 0 : thetaPerDay;
+  if (Math.abs(safe) >= 100) {
+    const rounded = Math.round(safe);
+    const sign = rounded > 0 ? "+" : rounded < 0 ? "-" : "";
+    return `${sign}${Math.abs(rounded).toLocaleString("en-US")}`;
+  }
+  const fixed = Math.abs(safe).toFixed(1);
+  const sign = safe > 0 ? "+" : safe < 0 ? "-" : "";
+  return `${sign}${fixed}`;
+}
+
+function spreadStatusColor(status: LiquidityStatus): string {
+  if (status === "tight") return "text-[#26A69A]";
+  if (status === "moderate") return "text-[#D99B26]";
+  if (status === "wide") return "text-[#EF5350]";
+  return "text-[#D99B26]";
 }
 
 function renderSignedChange(change: number, pct: number) {
@@ -35,7 +65,45 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
   accent = "accent",
   loading = false,
   isUpdating = false,
+  underlyingPrice = 0,
+  histVolatility = DEFAULT_HIST_VOLATILITY,
+  analyticsSettings = DEFAULT_ANALYTICS_SETTINGS,
 }) => {
+  const bestBid = snapshot?.best_limits?.[0]?.bid_price ?? 0;
+  const bestAsk = snapshot?.best_limits?.[0]?.ask_price ?? 0;
+  const optInfo = snapshot?.option_info ?? null;
+
+  const optionAnalytics = useMemo(() => {
+    if (!snapshot || !optInfo) return null;
+    const { price, usedBasis } = resolveOptionPrice(
+      snapshot.last_price,
+      bestAsk,
+      analyticsSettings.priceBasis,
+      snapshot.closing_price
+    );
+    const result = computeOptionAnalytics({
+      spot: underlyingPrice,
+      strike: optInfo.strike_price,
+      optionPrice: price,
+      dte: optInfo.dte,
+      type: optInfo.option_type,
+      riskFreeRate: analyticsSettings.riskFreeRatePct / 100,
+      bestBid,
+      bestAsk,
+      histVolatility,
+    });
+    return { result, usedBasis };
+  }, [
+    snapshot,
+    optInfo,
+    underlyingPrice,
+    bestBid,
+    bestAsk,
+    histVolatility,
+    analyticsSettings.priceBasis,
+    analyticsSettings.riskFreeRatePct,
+  ]);
+
   if (!snapshot) {
     return (
       <section className="bg-[#11161F] border border-[#232B39] rounded-md px-3.5 py-4 text-[12px] text-[#8B949E] flex items-center justify-between">
@@ -219,6 +287,144 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
           </>
         )}
       </div>
+
+      {/* Row 3.5: Compact 7-Metric Quantitative Option Analytics Strip */}
+      {opt && optionAnalytics && (() => {
+        const a = optionAnalytics.result;
+        const basisLabel = optionAnalytics.usedBasis === "ask" ? "بهترین عرضه" : "آخرین معامله";
+        const hvPct = Math.round(a.usedVolatility * 100);
+        const rfrPct = Math.round(a.usedRiskFreeRate * 100);
+
+        const beStr = a.breakEven !== null ? formatInt(a.breakEven) : "—";
+        const bePctStr = a.breakEvenPct !== null ? formatSignedPct(a.breakEvenPct, 1) : "—";
+        const beTooltip =
+          a.breakEven !== null && a.breakEvenPct !== null
+            ? `قیمت پایه تا سررسید باید به ${beStr} ریال (${bePctStr}) برسد تا خرید این قرارداد با مبنای ${basisLabel} (${formatInt(a.usedOptionPrice)} ریال) سربه‌سر شود.`
+            : "امکان محاسبه نقطه سربه‌سر (نبود قیمت معتبر پایه یا قرارداد).";
+
+        const spreadLabel =
+          a.spreadPct !== null
+            ? `${a.spreadPct.toFixed(1)}%`
+            : a.liquidityStatus === "no_ask"
+            ? "بدون عرضه"
+            : a.liquidityStatus === "no_bid"
+            ? "بدون تقاضا"
+            : "—";
+        const spreadColor =
+          a.spreadPct !== null || a.liquidityStatus === "no_ask" || a.liquidityStatus === "no_bid"
+            ? spreadStatusColor(a.liquidityStatus)
+            : "text-[#636E7B]";
+        const spreadTooltip =
+          a.spreadPct !== null
+            ? `فاصله بهترین خرید (${formatInt(bestBid)}) تا بهترین فروش (${formatInt(bestAsk)}): ${a.spreadPct.toFixed(2)}% — نقدشوندگی ${
+                a.liquidityStatus === "tight" ? "عالی" : a.liquidityStatus === "moderate" ? "متوسط" : "کم (اسپرد باز)"
+              }.`
+            : a.liquidityStatus === "no_ask"
+            ? `بهترین خرید ${formatInt(bestBid)} ریال ثبت شده اما فروشنده‌ای در صف نیست (صف خرید / بدون عرضه).`
+            : a.liquidityStatus === "no_bid"
+            ? `بهترین فروش ${formatInt(bestAsk)} ریال ثبت شده اما خریداری در صف نیست (صف فروش / بدون تقاضا).`
+            : "مظنه خرید و فروش در عمق بازار ثبت نشده است.";
+
+        const levStr = a.effectiveLeverage !== null ? `${a.effectiveLeverage.toFixed(1)}x` : "—";
+        const levTooltip =
+          a.effectiveLeverage !== null
+            ? `به ازای هر ۱٪ تغییر قیمت دارایی پایه، قیمت این قرارداد تقریباً ${a.effectiveLeverage.toFixed(1)}٪ تغییر می‌کند.`
+            : "اهرم واقعی در دسترس نیست (نبود قیمت یا قرارداد منقضی).";
+
+        const ivStr = a.impliedVolatility !== null ? `${Math.round(a.impliedVolatility * 100)}%` : "—";
+        const ivTooltip =
+          a.impliedVolatility !== null
+            ? `نوسان ضمنی استخراج‌شده از قیمت بازار (${basisLabel}): ${(a.impliedVolatility * 100).toFixed(1)}% (نوسان تاریخی پایه: ${hvPct}%).`
+            : "نوسان ضمنی قابل استخراج نیست (قرارداد منقضی، قیمت صفر یا خارج از مرز آربیتراژ).";
+
+        const deltaStr = a.delta !== null ? a.delta.toFixed(2) : "—";
+        const deltaColor =
+          a.delta === null ? "text-[#636E7B]" : a.delta >= 0 ? "text-[#26A69A]" : "text-[#EF5350]";
+        const deltaTooltip =
+          a.delta !== null
+            ? `حساسیت قیمت اختیار به تغییر ۱ ریالی قیمت پایه: ${deltaStr} ریال (محاسبه با ${
+                a.greeksVolSource === "iv" ? "IV" : `نوسان تاریخی ${hvPct}%`
+              }).`
+            : "دلتا در دسترس نیست.";
+
+        const thetaStr = a.thetaPerDay !== null ? formatThetaValue(a.thetaPerDay) : "—";
+        const thetaColor =
+          a.thetaPerDay === null
+            ? "text-[#636E7B]"
+            : a.thetaPerDay < -0.05
+            ? "text-[#EF5350]"
+            : a.thetaPerDay > 0.05
+            ? "text-[#26A69A]"
+            : "text-[#8B949E]";
+        const thetaTooltip =
+          a.thetaPerDay !== null
+            ? `افت تقریبی ارزش زمانی این قرارداد در هر روز (با ثابت ماندن قیمت پایه): ${thetaStr} ریال.`
+            : "تتای روزانه برای قرارداد منقضی یا بدون داده تعریف نشده است.";
+
+        const bsDiffStr = a.bsDiffPct !== null ? formatSignedPct(a.bsDiffPct, 1) : "—";
+        const bsDiffColor =
+          a.bsDiffPct === null
+            ? "text-[#636E7B]"
+            : a.bsDiffPct < -0.05
+            ? "text-[#26A69A]"
+            : a.bsDiffPct > 0.05
+            ? "text-[#EF5350]"
+            : "text-[#E6EDF3]";
+        const bsTooltip =
+          a.bsPrice !== null
+            ? `قیمت تئوریک بلک‌شولز: ${formatInt(a.bsPrice)} ریال (با نوسان ${hvPct}% و نرخ بدون ریسک ${rfrPct}%).`
+            : "قیمت تئوریک بلک‌شولز قابل محاسبه نیست (روز تا سررسید صفر یا نبود قیمت پایه).";
+
+        return (
+          <div
+            data-testid="option-analytics-strip"
+            className="px-3 py-1.5 bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#8B949E] t-num"
+          >
+            <span className="whitespace-nowrap cursor-help" title={beTooltip}>
+              سربهسر:{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {a.breakEven !== null ? `${beStr} (${bePctStr})` : "—"}
+              </bdi>
+            </span>
+            <span className="whitespace-nowrap cursor-help" title={spreadTooltip}>
+              اسپرد:{" "}
+              <bdi dir="ltr" className={`font-medium ${spreadColor}`}>
+                {spreadLabel}
+              </bdi>
+            </span>
+            <span className="whitespace-nowrap cursor-help" title={levTooltip}>
+              اهرم:{" "}
+              <bdi dir="ltr" className={`font-semibold ${a.effectiveLeverage !== null ? "text-[#3B82F6]" : "text-[#636E7B]"}`}>
+                {levStr}
+              </bdi>
+            </span>
+            <span className="whitespace-nowrap cursor-help" title={ivTooltip}>
+              {"IV\u200F: "}
+              <bdi dir="ltr" className={`font-medium ${a.impliedVolatility !== null ? "text-[#E6EDF3]" : "text-[#636E7B]"}`}>
+                {ivStr}
+              </bdi>
+            </span>
+            <span className="whitespace-nowrap cursor-help" title={deltaTooltip}>
+              {"Δ\u200F: "}
+              <bdi dir="ltr" className={`font-medium ${deltaColor}`}>
+                {deltaStr}
+              </bdi>
+            </span>
+            <span className="whitespace-nowrap cursor-help" title={thetaTooltip}>
+              {"Θ\u200F: "}
+              <bdi dir="ltr" className={`font-medium ${thetaColor}`}>
+                {thetaStr}
+              </bdi>
+            </span>
+            <span className="whitespace-nowrap cursor-help" title={bsTooltip}>
+              {"BS\u200F: "}
+              <bdi dir="ltr" className={`font-medium ${bsDiffColor}`}>
+                {bsDiffStr}
+              </bdi>
+            </span>
+          </div>
+        );
+      })()}
 
       {/* Row 4: Split 5-Level Order Book + Real/Legal */}
       <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x xl:divide-x-reverse divide-[#232B39]">

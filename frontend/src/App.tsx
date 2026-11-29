@@ -29,6 +29,12 @@ import {
   UnderlyingAsset,
 } from "./types";
 import { formatInt, formatJalaliDate, formatTimeFromIso } from "./utils/formatters";
+import {
+  computeHistoricalVolatility,
+  loadAnalyticsSettings,
+  OptionAnalyticsSettings,
+  saveAnalyticsSettings,
+} from "./utils/optionAnalytics";
 
 type Timeframe = "1m" | "5m" | "15m" | "1h" | "1d";
 type LowerTab = "chain" | "ticks" | "quality";
@@ -110,6 +116,15 @@ export const App: React.FC = () => {
   const [refreshIntervalMs, setRefreshIntervalMs] = useState<number>(5000);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>("");
+  const [uaDailyCandles, setUaDailyCandles] = useState<OhlcvCandle[]>([]);
+  const [analyticsSettings, setAnalyticsSettings] = useState<OptionAnalyticsSettings>(() =>
+    loadAnalyticsSettings()
+  );
+
+  const handleAnalyticsSettingsChange = useCallback((next: OptionAnalyticsSettings) => {
+    setAnalyticsSettings(next);
+    saveAnalyticsSettings(next);
+  }, []);
 
   const selectedOptionRef = useRef(selectedOption);
   selectedOptionRef.current = selectedOption;
@@ -215,6 +230,23 @@ export const App: React.FC = () => {
       });
     return () => controller.abort();
   }, [selectedUa, timeframe, selectedDate]);
+
+  // Daily underlying candles for annualized historical volatility (fetched once per underlying switch)
+  useEffect(() => {
+    if (!selectedUa) {
+      setUaDailyCandles([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetchCandlesResponse(selectedUa, "1d", undefined, controller.signal)
+      .then((res) => setUaDailyCandles(res.candles))
+      .catch((err) => {
+        if (!isAbortErr(err)) {
+          setUaDailyCandles([]);
+        }
+      });
+    return () => controller.abort();
+  }, [selectedUa]);
 
   // Selected option live quote, candles, and synchronized ticks
   useEffect(() => {
@@ -378,6 +410,18 @@ export const App: React.FC = () => {
       : chainData?.underlying_price || 0;
   const optChartPrice =
     optionCandles.length > 0 ? optionCandles[optionCandles.length - 1].close : 0;
+  const hvInfo = useMemo(() => {
+    const closes = [...uaDailyCandles]
+      .filter((c) => c.close > 0 && c.bucket_epoch > 0)
+      .sort((a, b) => a.bucket_epoch - b.bucket_epoch)
+      .map((c) => c.close);
+    return computeHistoricalVolatility(closes);
+  }, [uaDailyCandles]);
+
+  const effectiveSpot = selectedDate
+    ? chainData?.underlying_price || uaLive?.last_price || uaLive?.closing_price || 0
+    : uaLive?.last_price || uaLive?.closing_price || chainData?.underlying_price || 0;
+
   const sessionsDiffer =
     !selectedDate &&
     Boolean(uaEffectiveDate) &&
@@ -545,6 +589,9 @@ export const App: React.FC = () => {
               accent="bull"
               loading={Boolean(selectedOption.insCode)}
               isUpdating={optQuoteLoading}
+              underlyingPrice={effectiveSpot}
+              histVolatility={hvInfo.hv}
+              analyticsSettings={analyticsSettings}
             />
             <CandlestickChart
               title={`نمودار قرارداد اختیار: ${selectedOption.symbol || "—"}`}
@@ -579,9 +626,13 @@ export const App: React.FC = () => {
           {activeLowerTab === "chain" && chainData && (
             <OptionChainTable
               chain={chainData.chain}
-              underlyingPrice={chainData.underlying_price}
+              underlyingPrice={effectiveSpot || chainData.underlying_price}
               selectedOptionInsCode={selectedOption.insCode}
               onSelectOption={(insCode, symbol) => setSelectedOption({ insCode, symbol })}
+              histVolatility={hvInfo.hv}
+              hvIsFallback={hvInfo.isFallback}
+              analyticsSettings={analyticsSettings}
+              onChangeAnalyticsSettings={handleAnalyticsSettingsChange}
             />
           )}
 
