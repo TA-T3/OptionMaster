@@ -20,6 +20,7 @@ import {
   resolveOptionPrice,
 } from "../utils/optionAnalytics";
 import { isPlainLeftClick } from "../utils/routerUtils";
+import { MetricTooltip } from "./MetricTooltip";
 
 interface LiveQuotePanelProps {
   snapshot: InstrumentLiveSnapshot | null;
@@ -323,12 +324,29 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
         const hvPct = Math.round(a.usedVolatility * 100);
         const rfrPct = Math.round(a.usedRiskFreeRate * 100);
 
+        const uaName = opt.ua_symbol || "دارایی پایه";
         const beStr = a.breakEven !== null ? formatInt(a.breakEven) : "—";
         const bePctStr = a.breakEvenPct !== null ? formatSignedPct(a.breakEvenPct, 1) : "—";
-        const beTooltip =
-          a.breakEven !== null && a.breakEvenPct !== null
-            ? `قیمت پایه تا سررسید باید به ${beStr} ریال (${bePctStr}) برسد تا خرید این قرارداد با مبنای ${basisLabel} (${formatInt(a.usedOptionPrice)} ریال) سربه‌سر شود.`
-            : "امکان محاسبه نقطه سربه‌سر (نبود قیمت معتبر پایه یا قرارداد).";
+        const beTooltipContent =
+          a.breakEven !== null && a.breakEvenPct !== null ? (
+            <>
+              قیمت {uaName} در سررسید باید به{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {beStr}
+              </bdi>{" "}
+              ریال ({" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {bePctStr}
+              </bdi>{" "}
+              ) برسد تا خرید این قرارداد با قیمت{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {formatInt(a.usedOptionPrice)}
+              </bdi>{" "}
+              ریال ({basisLabel}) سربه‌سر شود.
+            </>
+          ) : (
+            "امکان محاسبه نقطه سربه‌سر وجود ندارد (نبود قیمت معتبر پایه یا قرارداد)."
+          );
 
         const spreadLabel =
           a.spreadPct !== null
@@ -342,38 +360,107 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
           a.spreadPct !== null || a.liquidityStatus === "no_ask" || a.liquidityStatus === "no_bid"
             ? spreadStatusColor(a.liquidityStatus)
             : "text-[#636E7B]";
-        const spreadTooltip =
-          a.spreadPct !== null
-            ? `فاصله بهترین خرید (${formatInt(bestBid)}) تا بهترین فروش (${formatInt(bestAsk)}): ${a.spreadPct.toFixed(2)}% — نقدشوندگی ${
-                a.liquidityStatus === "tight" ? "عالی" : a.liquidityStatus === "moderate" ? "متوسط" : "کم (اسپرد باز)"
-              }.`
-            : a.liquidityStatus === "no_ask"
-            ? `بهترین خرید ${formatInt(bestBid)} ریال ثبت شده اما فروشنده‌ای در صف نیست (صف خرید / بدون عرضه).`
-            : a.liquidityStatus === "no_bid"
-            ? `بهترین فروش ${formatInt(bestAsk)} ریال ثبت شده اما خریداری در صف نیست (صف فروش / بدون تقاضا).`
-            : "مظنه خرید و فروش در عمق بازار ثبت نشده است.";
+        const spreadTooltipContent =
+          a.spreadPct !== null ? (
+            <>
+              شکاف بهترین خرید ({" "}
+              <bdi dir="ltr" className="text-[#26A69A] font-medium">
+                {formatInt(bestBid)}
+              </bdi>{" "}
+              ) تا بهترین فروش ({" "}
+              <bdi dir="ltr" className="text-[#EF5350] font-medium">
+                {formatInt(bestAsk)}
+              </bdi>{" "}
+              ) برابر{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {a.spreadPct.toFixed(2)}%
+              </bdi>{" "}
+              است — نقدشوندگی{" "}
+              {a.liquidityStatus === "tight"
+                ? "عالی"
+                : a.liquidityStatus === "moderate"
+                ? "متوسط"
+                : "کم (اسپرد باز)"}
+              .
+            </>
+          ) : a.liquidityStatus === "no_ask" ? (
+            <>
+              بهترین خرید{" "}
+              <bdi dir="ltr" className="text-[#26A69A] font-medium">
+                {formatInt(bestBid)}
+              </bdi>{" "}
+              ریال ثبت شده اما فروشنده‌ای در صف نیست (صف خرید / بدون عرضه).
+            </>
+          ) : a.liquidityStatus === "no_bid" ? (
+            <>
+              بهترین فروش{" "}
+              <bdi dir="ltr" className="text-[#EF5350] font-medium">
+                {formatInt(bestAsk)}
+              </bdi>{" "}
+              ریال ثبت شده اما خریداری در صف نیست (صف فروش / بدون تقاضا).
+            </>
+          ) : (
+            "مظنه خرید و فروش در عمق بازار ثبت نشده است."
+          );
 
         const levStr = a.effectiveLeverage !== null ? `${a.effectiveLeverage.toFixed(1)}x` : "—";
-        const levTooltip =
-          a.effectiveLeverage !== null
-            ? `به ازای هر ۱٪ تغییر قیمت دارایی پایه، قیمت این قرارداد تقریباً ${a.effectiveLeverage.toFixed(1)}٪ تغییر می‌کند.`
-            : "اهرم واقعی در دسترس نیست (نبود قیمت یا قرارداد منقضی).";
+        const levTooltipContent =
+          a.effectiveLeverage !== null ? (
+            <>
+              به‌ازای هر{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                1%
+              </bdi>{" "}
+              تغییر قیمت {uaName}، قیمت این قرارداد تقریباً{" "}
+              <bdi dir="ltr" className="text-[#3B82F6] font-medium">
+                {a.effectiveLeverage.toFixed(1)}%
+              </bdi>{" "}
+              تغییر می‌کند.
+            </>
+          ) : (
+            "اهرم واقعی در دسترس نیست (نبود قیمت معتبر یا قرارداد منقضی)."
+          );
 
         const ivStr = a.impliedVolatility !== null ? `${Math.round(a.impliedVolatility * 100)}%` : "—";
-        const ivTooltip =
-          a.impliedVolatility !== null
-            ? `نوسان ضمنی استخراج‌شده از قیمت بازار (${basisLabel}): ${(a.impliedVolatility * 100).toFixed(1)}% (نوسان تاریخی پایه: ${hvPct}%).`
-            : "نوسان ضمنی قابل استخراج نیست (قرارداد منقضی، قیمت صفر یا خارج از مرز آربیتراژ).";
+        const ivTooltipContent =
+          a.impliedVolatility !== null ? (
+            <>
+              نوسان مورد انتظار بازار مستتر در قیمت فعلی ({basisLabel}):{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {(a.impliedVolatility * 100).toFixed(1)}%
+              </bdi>{" "}
+              در برابر نوسان تاریخی {uaName} ({" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {hvPct}%
+              </bdi>{" "}
+              ).
+            </>
+          ) : (
+            "نوسان ضمنی قابل استخراج نیست (قرارداد منقضی، قیمت صفر یا خارج از مرز آربیتراژ)."
+          );
 
         const deltaStr = a.delta !== null ? a.delta.toFixed(2) : "—";
         const deltaColor =
           a.delta === null ? "text-[#636E7B]" : a.delta >= 0 ? "text-[#26A69A]" : "text-[#EF5350]";
-        const deltaTooltip =
-          a.delta !== null
-            ? `حساسیت قیمت اختیار به تغییر ۱ ریالی قیمت پایه: ${deltaStr} ریال (محاسبه با ${
-                a.greeksVolSource === "iv" ? "IV" : `نوسان تاریخی ${hvPct}%`
-              }).`
-            : "دلتا در دسترس نیست.";
+        const deltaExample =
+          a.delta !== null ? Math.round(Math.abs(a.delta) * 100) : null;
+        const deltaTooltipContent =
+          a.delta !== null ? (
+            <>
+              با{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                100
+              </bdi>{" "}
+              ریال رشد {uaName}، قیمت این اختیار حدود{" "}
+              <bdi dir="ltr" className={`${deltaColor} font-medium`}>
+                {a.delta >= 0 ? `+${deltaExample}` : `-${deltaExample}`}
+              </bdi>{" "}
+              ریال تغییر می‌کند (بر مبنای{" "}
+              {a.greeksVolSource === "iv" ? "IV" : `نوسان تاریخی ${hvPct}%`}).
+            </>
+          ) : (
+            "دلتا برای این قرارداد در دسترس نیست."
+          );
 
         const thetaStr = a.thetaPerDay !== null ? formatThetaValue(a.thetaPerDay) : "—";
         const thetaColor =
@@ -384,10 +471,18 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
             : a.thetaPerDay > 0.05
             ? "text-[#26A69A]"
             : "text-[#8B949E]";
-        const thetaTooltip =
-          a.thetaPerDay !== null
-            ? `افت تقریبی ارزش زمانی این قرارداد در هر روز (با ثابت ماندن قیمت پایه): ${thetaStr} ریال.`
-            : "تتای روزانه برای قرارداد منقضی یا بدون داده تعریف نشده است.";
+        const thetaTooltipContent =
+          a.thetaPerDay !== null ? (
+            <>
+              اگر قیمت {uaName} ثابت بماند، ارزش این قرارداد به‌طور میانگین{" "}
+              <bdi dir="ltr" className={`${thetaColor} font-medium`}>
+                {thetaStr}
+              </bdi>{" "}
+              ریال در هر روز تغییر (فرسایش زمانی) می‌کند.
+            </>
+          ) : (
+            "تتای روزانه برای قرارداد منقضی یا بدون داده تعریف نشده است."
+          );
 
         const bsDiffStr = formatBsDiffPct(a.bsDiffPct);
         const bsDiffColor =
@@ -398,68 +493,102 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
             : a.bsDiffPct > 0.05
             ? "text-[#EF5350]"
             : "text-[#E6EDF3]";
-        const bsTooltip =
-          a.bsPrice !== null
-            ? `قیمت تئوریک بلک‌شولز: ${formatInt(a.bsPrice)} ریال (با نوسان ${hvPct}% و نرخ بدون ریسک ${rfrPct}%).`
-            : "قیمت تئوریک بلک‌شولز قابل محاسبه نیست (روز تا سررسید صفر یا نبود قیمت پایه).";
+        const bsTooltipContent =
+          a.bsPrice !== null ? (
+            <>
+              ارزش تئوریک بلک‌شولز{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {formatInt(a.bsPrice)}
+              </bdi>{" "}
+              ریال است (با نوسان{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {hvPct}%
+              </bdi>{" "}
+              و نرخ بدون ریسک{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {rfrPct}%
+              </bdi>
+              )؛ اختلاف بازار:{" "}
+              <bdi dir="ltr" className={`${bsDiffColor} font-medium`}>
+                {bsDiffStr}
+              </bdi>
+              .
+            </>
+          ) : (
+            "قیمت تئوریک بلک‌شولز قابل محاسبه نیست (روز تا سررسید صفر یا نبود قیمت پایه)."
+          );
 
         return (
           <div
             data-testid="option-analytics-strip"
             className="px-3 py-1.5 bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#8B949E] t-num"
           >
-            <span className="whitespace-nowrap cursor-help" title={beTooltip}>
-              سربهسر:{" "}
-              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
-                {a.breakEven !== null ? `${beStr} (${bePctStr})` : "—"}
-              </bdi>
-            </span>
-            <span className="whitespace-nowrap cursor-help" title={spreadTooltip}>
-              اسپرد:{" "}
-              <bdi dir="ltr" className={`font-medium ${spreadColor}`}>
-                {spreadLabel}
-              </bdi>
-            </span>
-            <span className="whitespace-nowrap cursor-help" title={levTooltip}>
-              اهرم:{" "}
-              <bdi dir="ltr" className={`font-semibold ${a.effectiveLeverage !== null ? "text-[#3B82F6]" : "text-[#636E7B]"}`}>
-                {levStr}
-              </bdi>
-            </span>
-            <span
-              dir="ltr"
-              className="inline-flex items-center gap-1 whitespace-nowrap cursor-help"
-              title={ivTooltip}
-            >
-              <span>IV:</span>
-              <span className={`font-medium ${a.impliedVolatility !== null ? "text-[#E6EDF3]" : "text-[#636E7B]"}`}>
-                {ivStr}
+            <MetricTooltip title="نقطه سربه‌سر" content={beTooltipContent}>
+              <span className="whitespace-nowrap">
+                <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">سربهسر</span>:{" "}
+                <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                  {a.breakEven !== null ? `${beStr} (${bePctStr})` : "—"}
+                </bdi>
               </span>
-            </span>
-            <span
-              dir="ltr"
-              className="inline-flex items-center gap-1 whitespace-nowrap cursor-help"
-              title={deltaTooltip}
-            >
-              <span>Δ:</span>
-              <span className={`font-medium ${deltaColor}`}>{deltaStr}</span>
-            </span>
-            <span
-              dir="ltr"
-              className="inline-flex items-center gap-1 whitespace-nowrap cursor-help"
-              title={thetaTooltip}
-            >
-              <span>Θ:</span>
-              <span className={`font-medium ${thetaColor}`}>{thetaStr}</span>
-            </span>
-            <span
-              dir="ltr"
-              className="inline-flex items-center gap-1 whitespace-nowrap cursor-help"
-              title={bsTooltip}
-            >
-              <span>BS:</span>
-              <span className={`font-medium ${bsDiffColor}`}>{bsDiffStr}</span>
-            </span>
+            </MetricTooltip>
+            <MetricTooltip title="اسپرد خرید و فروش" content={spreadTooltipContent}>
+              <span className="whitespace-nowrap">
+                <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">اسپرد</span>:{" "}
+                <bdi dir="ltr" className={`font-medium ${spreadColor}`}>
+                  {spreadLabel}
+                </bdi>
+              </span>
+            </MetricTooltip>
+            <MetricTooltip title="اهرم واقعی" content={levTooltipContent}>
+              <span className="whitespace-nowrap">
+                <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">اهرم</span>:{" "}
+                <bdi dir="ltr" className={`font-semibold ${a.effectiveLeverage !== null ? "text-[#3B82F6]" : "text-[#636E7B]"}`}>
+                  {levStr}
+                </bdi>
+              </span>
+            </MetricTooltip>
+            <MetricTooltip title="نوسان ضمنی (IV)" content={ivTooltipContent} dir="ltr">
+              <span
+                dir="ltr"
+                className="inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">IV</span>
+                <span>:</span>
+                <span className={`font-medium ${a.impliedVolatility !== null ? "text-[#E6EDF3]" : "text-[#636E7B]"}`}>
+                  {ivStr}
+                </span>
+              </span>
+            </MetricTooltip>
+            <MetricTooltip title="دلتا (Δ)" content={deltaTooltipContent} dir="ltr">
+              <span
+                dir="ltr"
+                className="inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">Δ</span>
+                <span>:</span>
+                <span className={`font-medium ${deltaColor}`}>{deltaStr}</span>
+              </span>
+            </MetricTooltip>
+            <MetricTooltip title="تتای روزانه (Θ)" content={thetaTooltipContent} dir="ltr">
+              <span
+                dir="ltr"
+                className="inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">Θ</span>
+                <span>:</span>
+                <span className={`font-medium ${thetaColor}`}>{thetaStr}</span>
+              </span>
+            </MetricTooltip>
+            <MetricTooltip title="اختلاف از بلک‌شولز (BS)" content={bsTooltipContent} dir="ltr">
+              <span
+                dir="ltr"
+                className="inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">BS</span>
+                <span>:</span>
+                <span className={`font-medium ${bsDiffColor}`}>{bsDiffStr}</span>
+              </span>
+            </MetricTooltip>
           </div>
         );
       })()}
@@ -470,40 +599,68 @@ export const LiveQuotePanel: React.FC<LiveQuotePanelProps> = ({
           data-testid="underlying-analytics-strip"
           className="px-3 py-1.5 bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#8B949E] t-num"
         >
-          <span
-            className="whitespace-nowrap cursor-help"
-            title={
-              hvIsFallback
-                ? "به‌دلیل ناکافی بودن کندل‌های روزانه پایه، از مقدار پیش‌فرض ۴۵٪ استفاده شده است."
-                : "نوسان تاریخی سالانه سهم پایه محاسبه‌شده از بازده لگاریتمی کندل‌های روزانه."
+          <MetricTooltip
+            title="نوسان تاریخی (HV)"
+            content={
+              hvIsFallback ? (
+                <>
+                  به‌دلیل ناکافی بودن کندل‌های روزانه {snapshot.symbol}، از مقدار پیش‌فرض{" "}
+                  <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                    45%
+                  </bdi>{" "}
+                  برای مدل بلک‌شولز استفاده شده است.
+                </>
+              ) : (
+                <>
+                  نوسان سالانه {snapshot.symbol} محاسبه‌شده از بازده لگاریتمی کندل‌های روزانه ({" "}
+                  <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                    {Math.round(histVolatility * 100)}%
+                  </bdi>{" "}
+                  در سال).
+                </>
+              )
             }
           >
-            نوسان تاریخی (HV):{" "}
-            <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
-              {Math.round(histVolatility * 100)}%
-            </bdi>
-            {hvIsFallback && <span className="text-[#636E7B] mr-1">(پیش‌فرض)</span>}
-          </span>
-          <span className="text-[#232B39] hidden sm:inline">·</span>
-          <span
-            className="whitespace-nowrap cursor-help"
-            title="نرخ بهره بدون ریسک سالانه مورد استفاده در مدل بلک‌شولز (قابل تغییر در تنظیمات تحلیل)."
-          >
-            نرخ بدون ریسک:{" "}
-            <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
-              {analyticsSettings.riskFreeRatePct}%
-            </bdi>
-          </span>
-          <span className="text-[#232B39] hidden sm:inline">·</span>
-          <span
-            className="whitespace-nowrap cursor-help"
-            title="مبنای قیمت قرارداد اختیار برای محاسبه سربه‌سر، نوسان ضمنی و اختلاف بلک‌شولز."
-          >
-            مبنای تحلیل:{" "}
-            <span className="text-[#3B82F6] font-medium">
-              {analyticsSettings.priceBasis === "ask" ? "بهترین عرضه (Ask)" : "آخرین معامله"}
+            <span className="whitespace-nowrap">
+              <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">نوسان تاریخی (HV)</span>:{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {Math.round(histVolatility * 100)}%
+              </bdi>
+              {hvIsFallback && <span className="text-[#636E7B] mr-1">(پیش‌فرض)</span>}
             </span>
-          </span>
+          </MetricTooltip>
+          <span className="text-[#232B39] hidden sm:inline">·</span>
+          <MetricTooltip
+            title="نرخ بدون ریسک سالانه"
+            content={
+              <>
+                نرخ بهره بدون ریسک{" "}
+                <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                  {analyticsSettings.riskFreeRatePct}%
+                </bdi>{" "}
+                در فرمول بلک‌شولز برای تنزیل قیمت اعمال تا سررسید استفاده می‌شود (قابل تغییر در بالای صفحه).
+              </>
+            }
+          >
+            <span className="whitespace-nowrap">
+              <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">نرخ بدون ریسک</span>:{" "}
+              <bdi dir="ltr" className="text-[#E6EDF3] font-medium">
+                {analyticsSettings.riskFreeRatePct}%
+              </bdi>
+            </span>
+          </MetricTooltip>
+          <span className="text-[#232B39] hidden sm:inline">·</span>
+          <MetricTooltip
+            title="مبنای قیمت تحلیل"
+            content="مبنای قیمت قرارداد اختیار (آخرین معامله یا بهترین عرضه Ask) برای محاسبه سربه‌سر، نوسان ضمنی و اختلاف بلک‌شولز."
+          >
+            <span className="whitespace-nowrap">
+              <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">مبنای تحلیل</span>:{" "}
+              <span className="text-[#3B82F6] font-medium">
+                {analyticsSettings.priceBasis === "ask" ? "بهترین عرضه (Ask)" : "آخرین معامله"}
+              </span>
+            </span>
+          </MetricTooltip>
         </div>
       )}
 

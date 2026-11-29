@@ -17,6 +17,7 @@ import {
   resolveOptionPrice,
 } from "../utils/optionAnalytics";
 import { buildAppUrl, isPlainLeftClick } from "../utils/routerUtils";
+import { ANALYTICAL_HEADER_TOOLTIPS, HeaderTooltipSpec, MetricTooltip } from "./MetricTooltip";
 import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
 import {
   RefreshIcon,
@@ -139,6 +140,7 @@ interface SortButtonProps {
   onToggle: (key: ScreenerSortKey, defaultDir?: SortDirection) => void;
   defaultDir?: SortDirection;
   title?: string;
+  tooltip?: HeaderTooltipSpec;
 }
 
 const ScreenerSortBtn: React.FC<SortButtonProps> = ({
@@ -148,18 +150,21 @@ const ScreenerSortBtn: React.FC<SortButtonProps> = ({
   onToggle,
   defaultDir = "desc",
   title,
+  tooltip,
 }) => {
   const active = sortState?.key === sortKey;
-  return (
+  const buttonEl = (
     <button
       type="button"
       onClick={() => onToggle(sortKey, defaultDir)}
-      title={title}
+      title={tooltip ? undefined : title}
       className={`inline-flex items-center justify-center gap-0.5 cursor-pointer select-none transition-colors hover:text-[#E6EDF3] ${
         active ? "text-[#3B82F6]" : ""
       }`}
     >
-      <span>{label}</span>
+      <span className={tooltip ? "underline decoration-dotted underline-offset-[3px] decoration-current/40" : undefined}>
+        {label}
+      </span>
       {active ? (
         sortState.dir === "asc" ? (
           <SortAscIcon className="w-3 h-3 shrink-0" />
@@ -171,6 +176,15 @@ const ScreenerSortBtn: React.FC<SortButtonProps> = ({
       )}
     </button>
   );
+
+  if (tooltip) {
+    return (
+      <MetricTooltip title={tooltip.title} content={tooltip.content} disableClickToggle>
+        {buttonEl}
+      </MetricTooltip>
+    );
+  }
+  return buttonEl;
 };
 
 export const MarketScreener: React.FC<MarketScreenerProps> = ({
@@ -515,6 +529,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                   sortState={sortState}
                   onToggle={handleToggleSort}
                   defaultDir="asc"
+                  tooltip={ANALYTICAL_HEADER_TOOLTIPS.breakeven}
                 />
               </th>
               <th className="py-2 px-1.5 font-medium" aria-sort={thAriaSort("spread")}>
@@ -524,6 +539,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                   sortState={sortState}
                   onToggle={handleToggleSort}
                   defaultDir="asc"
+                  tooltip={ANALYTICAL_HEADER_TOOLTIPS.spread}
                 />
               </th>
               <th className="py-2 px-1.5 font-medium" aria-sort={thAriaSort("leverage")}>
@@ -532,6 +548,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                   sortKey="leverage"
                   sortState={sortState}
                   onToggle={handleToggleSort}
+                  tooltip={ANALYTICAL_HEADER_TOOLTIPS.leverage}
                 />
               </th>
               <th className="py-2 px-1.5 font-medium" aria-sort={thAriaSort("iv")}>
@@ -540,9 +557,17 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                   sortKey="iv"
                   sortState={sortState}
                   onToggle={handleToggleSort}
+                  tooltip={ANALYTICAL_HEADER_TOOLTIPS.iv}
                 />
               </th>
-              <th className="py-2 px-1.5 font-medium">Δ</th>
+              <th className="py-2 px-1.5 font-medium">
+                <MetricTooltip
+                  title={ANALYTICAL_HEADER_TOOLTIPS.delta.title}
+                  content={ANALYTICAL_HEADER_TOOLTIPS.delta.content}
+                >
+                  <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">Δ</span>
+                </MetricTooltip>
+              </th>
               <th className="py-2 px-1.5 font-medium" aria-sort={thAriaSort("bs")}>
                 <ScreenerSortBtn
                   label="BS%"
@@ -550,6 +575,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({
                   sortState={sortState}
                   onToggle={handleToggleSort}
                   defaultDir="asc"
+                  tooltip={ANALYTICAL_HEADER_TOOLTIPS.bs}
                 />
               </th>
             </tr>

@@ -16,6 +16,7 @@ import {
   OptionAnalyticsSettings,
   resolveOptionPrice,
 } from "../utils/optionAnalytics";
+import { ANALYTICAL_HEADER_TOOLTIPS, HeaderTooltipSpec, MetricTooltip } from "./MetricTooltip";
 import { AnalyticsSettingsPopover } from "./ui/AnalyticsSettingsPopover";
 import { SearchIcon, SortAscIcon, SortDescIcon, SortNeutralIcon, XIcon } from "./ui/Icons";
 import { SegmentedControl, SegmentedItem } from "./ui/SegmentedControl";
@@ -183,6 +184,7 @@ interface SortHeaderButtonProps {
   onToggleSort: (key: ChainSortKey, defaultDir?: SortDirection) => void;
   defaultDir?: SortDirection;
   title?: string;
+  tooltip?: HeaderTooltipSpec;
   className?: string;
 }
 
@@ -193,19 +195,22 @@ const SortHeaderButton: React.FC<SortHeaderButtonProps> = ({
   onToggleSort,
   defaultDir = "desc",
   title,
+  tooltip,
   className = "",
 }) => {
   const active = sortState?.key === sortKey;
-  return (
+  const buttonEl = (
     <button
       type="button"
       onClick={() => onToggleSort(sortKey, defaultDir)}
-      title={title}
+      title={tooltip ? undefined : title}
       className={`inline-flex items-center justify-center gap-0.5 cursor-pointer select-none transition-colors hover:text-[#E6EDF3] ${
         active ? "text-[#3B82F6]" : ""
       } ${className}`}
     >
-      <span>{label}</span>
+      <span className={tooltip ? "underline decoration-dotted underline-offset-[3px] decoration-current/40" : undefined}>
+        {label}
+      </span>
       {active ? (
         sortState.dir === "asc" ? (
           <SortAscIcon className="w-3 h-3 shrink-0" />
@@ -217,6 +222,15 @@ const SortHeaderButton: React.FC<SortHeaderButtonProps> = ({
       )}
     </button>
   );
+
+  if (tooltip) {
+    return (
+      <MetricTooltip title={tooltip.title} content={tooltip.content} disableClickToggle>
+        {buttonEl}
+      </MetricTooltip>
+    );
+  }
+  return buttonEl;
 };
 
 function renderAnalyticsSideCells(
@@ -677,8 +691,13 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                 <>
                   <th className="py-2 px-1.5 font-semibold text-[#26A69A]">اختیار خرید (Call)</th>
                   <th className="py-2 px-1 font-medium">قیمت</th>
-                  <th className="py-2 px-1 font-medium" title="درصد فاصله تا نقطه سربه‌سر">
-                    سربه‌سر%
+                  <th className="py-2 px-1 font-medium">
+                    <MetricTooltip
+                      title={ANALYTICAL_HEADER_TOOLTIPS.breakeven.title}
+                      content={ANALYTICAL_HEADER_TOOLTIPS.breakeven.content}
+                    >
+                      <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">سربه‌سر%</span>
+                    </MetricTooltip>
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("call_spread")}>
                     <SortHeaderButton
@@ -687,7 +706,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
                       defaultDir="asc"
-                      title="اسپرد خرید و فروش اختیار خرید"
+                      tooltip={ANALYTICAL_HEADER_TOOLTIPS.spread}
                     />
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("call_leverage")}>
@@ -696,7 +715,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       sortKey="call_leverage"
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
-                      title="اهرم واقعی اختیار خرید"
+                      tooltip={ANALYTICAL_HEADER_TOOLTIPS.leverage}
                     />
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("call_iv")}>
@@ -705,11 +724,16 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       sortKey="call_iv"
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
-                      title="نوسان ضمنی اختیار خرید"
+                      tooltip={ANALYTICAL_HEADER_TOOLTIPS.iv}
                     />
                   </th>
-                  <th className="py-2 px-1 font-medium" title="دلتا اختیار خرید">
-                    Δ
+                  <th className="py-2 px-1 font-medium">
+                    <MetricTooltip
+                      title={ANALYTICAL_HEADER_TOOLTIPS.delta.title}
+                      content={ANALYTICAL_HEADER_TOOLTIPS.delta.content}
+                    >
+                      <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">Δ</span>
+                    </MetricTooltip>
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("call_bs")}>
                     <SortHeaderButton
@@ -718,7 +742,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
                       defaultDir="asc"
-                      title="اختلاف قیمت بازار با بلک‌شولز"
+                      tooltip={ANALYTICAL_HEADER_TOOLTIPS.bs}
                     />
                   </th>
                 </>
@@ -777,8 +801,13 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                 <>
                   <th className="py-2 px-1.5 font-semibold text-[#EF5350]">اختیار فروش (Put)</th>
                   <th className="py-2 px-1 font-medium">قیمت</th>
-                  <th className="py-2 px-1 font-medium" title="درصد فاصله تا نقطه سربه‌سر">
-                    سربه‌سر%
+                  <th className="py-2 px-1 font-medium">
+                    <MetricTooltip
+                      title={ANALYTICAL_HEADER_TOOLTIPS.breakeven.title}
+                      content={ANALYTICAL_HEADER_TOOLTIPS.breakeven.content}
+                    >
+                      <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">سربه‌سر%</span>
+                    </MetricTooltip>
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("put_spread")}>
                     <SortHeaderButton
@@ -787,7 +816,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
                       defaultDir="asc"
-                      title="اسپرد خرید و فروش اختیار فروش"
+                      tooltip={ANALYTICAL_HEADER_TOOLTIPS.spread}
                     />
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("put_leverage")}>
@@ -796,7 +825,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       sortKey="put_leverage"
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
-                      title="اهرم واقعی اختیار فروش"
+                      tooltip={ANALYTICAL_HEADER_TOOLTIPS.leverage}
                     />
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("put_iv")}>
@@ -805,11 +834,16 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       sortKey="put_iv"
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
-                      title="نوسان ضمنی اختیار فروش"
+                      tooltip={ANALYTICAL_HEADER_TOOLTIPS.iv}
                     />
                   </th>
-                  <th className="py-2 px-1 font-medium" title="دلتا اختیار فروش">
-                    Δ
+                  <th className="py-2 px-1 font-medium">
+                    <MetricTooltip
+                      title={ANALYTICAL_HEADER_TOOLTIPS.delta.title}
+                      content={ANALYTICAL_HEADER_TOOLTIPS.delta.content}
+                    >
+                      <span className="underline decoration-dotted underline-offset-[3px] decoration-current/40">Δ</span>
+                    </MetricTooltip>
                   </th>
                   <th className="py-2 px-1 font-medium" aria-sort={thAriaSort("put_bs")}>
                     <SortHeaderButton
@@ -818,7 +852,7 @@ export const OptionChainTable: React.FC<OptionChainTableProps> = ({
                       sortState={sortState}
                       onToggleSort={handleToggleSort}
                       defaultDir="asc"
-                      title="اختلاف قیمت بازار با بلک‌شولز"
+                      tooltip={ANALYTICAL_HEADER_TOOLTIPS.bs}
                     />
                   </th>
                 </>
