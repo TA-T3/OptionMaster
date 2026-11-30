@@ -1,12 +1,15 @@
 services:
-  backend:
+  app:
     build:
       context: .
-      dockerfile: Dockerfile.backend
-    container_name: tsetmc-options-backend
+      dockerfile: Dockerfile
+    container_name: tsetmc-options-app
+    restart: unless-stopped
     env_file:
       - .env.example
     environment:
+      - PORT=8000
+      - FRONTEND_DIST_DIR=/app/frontend_dist
       - DATA_DIR=/app/data
       - RAW_DIR=/app/data/raw
       - PROCESSED_DIR=/app/data/processed
@@ -18,21 +21,8 @@ services:
     ports:
       - "8000:8000"
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=20)"]
-      interval: 15s
-      timeout: 25s
-      retries: 5
-      start_period: 30s
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: tsetmc-options-frontend
-    environment:
-      - VITE_API_BASE_URL=http://localhost:8000/api
-    ports:
-      - "5173:5173"
-    depends_on:
-      backend:
-        condition: service_healthy
+      test: ["CMD", "python3", "-m", "src.healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

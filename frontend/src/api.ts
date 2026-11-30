@@ -10,9 +10,11 @@ import {
   UnderlyingAsset,
 } from "./types";
 
+const env = (
+  import.meta as unknown as { env?: { VITE_API_BASE_URL?: string; PROD?: boolean } }
+).env;
 const API_BASE =
-  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE_URL ||
-  "http://localhost:8000/api";
+  env?.VITE_API_BASE_URL || (env?.PROD ? "/api" : "http://localhost:8000/api");
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, init);

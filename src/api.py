@@ -2,13 +2,16 @@
 import asyncio
 from datetime import datetime
 import json
+import os
+from pathlib import Path
 import sqlite3
 import urllib.parse
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from src.config import Settings, get_settings
 from src.live_tsetmc import LiveTsetmcClient
@@ -84,6 +87,22 @@ def create_app(
         allow_headers=["*"],
     )
 
+    frontend_dist_env = os.getenv("FRONTEND_DIST_DIR", "").strip()
+    frontend_dist_dir = (
+        Path(frontend_dist_env)
+        if frontend_dist_env
+        else (Path(__file__).resolve().parent.parent / "frontend_dist")
+    )
+    index_html_path = frontend_dist_dir / "index.html"
+    has_frontend_dist = index_html_path.is_file()
+
+    if has_frontend_dist and (frontend_dist_dir / "assets").is_dir():
+        application.mount(
+            "/assets",
+            StaticFiles(directory=str(frontend_dist_dir / "assets")),
+            name="frontend-assets",
+        )
+
     def _init_sqlite_schema() -> None:
         cfg.ensure_dirs()
         OptionDiscoveryService(cfg)
@@ -105,10 +124,16 @@ def create_app(
         else:
             _init_sqlite_schema()
 
-    @application.get("/", response_class=HTMLResponse)
-    def root_dashboard() -> HTMLResponse:
+    @application.get("/", response_model=None)
+    def root_dashboard() -> Response:
+        if has_frontend_dist:
+            return FileResponse(index_html_path)
         _ensure_ready()
         return HTMLResponse(content=DASHBOARD_HTML, status_code=200)
+
+    @application.get("/api/livez")
+    def get_livez() -> Dict[str, str]:
+        return {"status": "ok"}
 
     @application.get("/api/health")
     def get_health() -> Dict[str, Any]:
@@ -829,6 +854,23 @@ def create_app(
             "canceled_trades_count": int(canceled_cnt),
             "rows": enriched_rows,
         }
+
+    if has_frontend_dist:
+        resolved_dist = frontend_dist_dir.resolve()
+
+        @application.get("/{full_path:path}", include_in_schema=False, response_model=None)
+        def spa_fallback(full_path: str) -> Response:
+            if full_path == "api" or full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="API endpoint not found")
+            if full_path:
+                candidate = (resolved_dist / full_path).resolve()
+                try:
+                    candidate.relative_to(resolved_dist)
+                except ValueError:
+                    raise HTTPException(status_code=404, detail="Not found")
+                if candidate.is_file():
+                    return FileResponse(candidate)
+            return FileResponse(index_html_path)
 
     return application
 

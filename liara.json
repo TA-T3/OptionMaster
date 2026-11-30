@@ -1,0 +1,11 @@
+{
+  "platform": "docker",
+  "port": 8000,
+  "healthCheck": {
+    "command": "CMD python3 -m src.healthcheck",
+    "interval": 30000,
+    "timeout": 10000,
+    "retries": 3,
+    "startPeriod": 15000
+  }
+}
