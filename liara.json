@@ -1,12 +1,5 @@
 {
   "app": "optionmaster",
   "platform": "docker",
-  "port": 8000,
-  "healthCheck": {
-    "command": "CMD python3 -m src.healthcheck",
-    "interval": 30,
-    "timeout": 10,
-    "retries": 3,
-    "startPeriod": 15
-  }
+  "port": 8000
 }
