@@ -673,6 +673,34 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
     setLegs((prev) => (prev.length > 1 ? prev.filter((l) => l.id !== id) : prev));
   };
 
+  const switchLegInstrument = (leg: StrategyLeg, nextType: LegInstrumentType) => {
+    if (leg.instrumentType === nextType) return;
+    if (nextType === "stock") {
+      updateLeg(leg.id, {
+        instrumentType: "stock",
+        insCode: undefined,
+        symbol: uaSymbol || "سهم پایه",
+        strike: 0,
+        premium: Math.round(effectiveSpot),
+        quantity: leg.contractSize >= 100 ? leg.contractSize : 1000,
+        contractSize: 1,
+      });
+      return;
+    }
+    const match = contractChoices.find((c) => c.type === nextType);
+    updateLeg(leg.id, {
+      instrumentType: nextType,
+      insCode: match?.insCode,
+      symbol: match?.symbol ?? "دلخواه",
+      strike: match?.strike ?? Math.round(effectiveSpot),
+      premium: match?.price ?? 100,
+      quantity: 1,
+      contractSize: match?.contractSize ?? 1000,
+      dte: match?.dte ?? 30,
+      iv: match?.iv ?? fallbackHv,
+    });
+  };
+
   const ivShiftDecimal = ivShiftPct / 100;
 
   const summary = useMemo(
@@ -717,7 +745,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
 
   // SVG Chart Geometry
   const svgW = 760;
-  const svgH = fullPage ? 330 : 280;
+  const svgH = fullPage ? 380 : 300;
   const padL = 56;
   const padR = 24;
   const padT = 18;
@@ -1521,10 +1549,359 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
         </div>
       </div>
 
-      {/* Interactive SVG Chart + Scenario Sliders */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
-        {/* SVG Chart Card */}
-        <div className="xl:col-span-8 bg-[#0A0F1C] border border-[#1E293B]/85 rounded-lg p-2.5 flex flex-col justify-between min-w-0 max-w-full">
+      {/* 2-Column Workspace: Right = Strategy Legs & Sliders | Left = Sticky 5-Mode SVG Chart */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* Right Column in RTL: Inputs (Strategy Legs + Scenario Sliders) */}
+        <div className="lg:col-span-5 order-2 lg:order-1 space-y-3 min-w-0 max-w-full">
+          {/* Strategy Legs Card Stack */}
+          <div className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden">
+            <div className="px-3 py-2 border-b border-[#1E293B] bg-[#141C2E] flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11.5px] font-semibold text-[#F8FAFC] t-num">
+                پایه‌های استراتژی (<bdi dir="ltr">{legs.length}</bdi> از <bdi dir="ltr">4</bdi> پا)
+              </div>
+              <button
+                type="button"
+                onClick={addEmptyLeg}
+                disabled={legs.length >= 4}
+                data-testid="add-leg-btn"
+                className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#00D294]/10 hover:bg-[#00D294]/[0.18] text-[#2CE6AE] border border-[#00D294]/35 rounded-md text-[11px] font-medium cursor-pointer disabled:opacity-45 transition-colors whitespace-nowrap"
+              >
+                + افزودن پای جدید
+              </button>
+            </div>
+
+            <div
+              data-testid="payoff-legs-list"
+              className="p-2.5 space-y-2 max-h-[360px] overflow-y-auto"
+            >
+              {legs.map((leg, idx) => {
+                const isStock = leg.instrumentType === "stock";
+                const sideChoices = contractChoices.filter((c) => c.type === leg.instrumentType);
+                const contractOptions: TerminalSelectOption[] = [
+                  ...(leg.insCode && choiceByCode.has(leg.insCode)
+                    ? []
+                    : [
+                        {
+                          value: leg.insCode || "",
+                          label: leg.symbol || "سفارشی (دستی)",
+                          sublabel: isStock ? undefined : `اعمال ${formatInt(leg.strike)}`,
+                        },
+                      ]),
+                  ...sideChoices.map((c) => ({
+                    value: c.insCode,
+                    label: c.symbol,
+                    sublabel: `اعمال ${formatInt(c.strike)} · ${formatJalaliDate(c.endDate)}`,
+                    badge: `${formatInt(c.price)} ریال`,
+                  })),
+                ];
+
+                return (
+                  <div
+                    key={leg.id}
+                    data-testid={`payoff-leg-card-${idx}`}
+                    className="bg-[#080C17] border border-[#1E293B] rounded-lg p-2.5 space-y-2 text-[11px] t-num"
+                  >
+                    {/* Row 1: 1-Click Side Toggle + 1-Click Instrument Toggle + Remove */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {/* Side Toggle */}
+                        <div
+                          role="group"
+                          aria-label="جهت معامله"
+                          className="inline-flex items-center bg-[#0E1422] border border-[#1E293B] rounded-md p-0.5 gap-0.5"
+                        >
+                          <button
+                            type="button"
+                            data-testid={`leg-side-long-${idx}`}
+                            aria-pressed={leg.side === "long"}
+                            onClick={() => updateLeg(leg.id, { side: "long" })}
+                            className={`px-2.5 min-h-[40px] md:min-h-0 md:h-6 rounded border font-medium transition-colors cursor-pointer ${
+                              leg.side === "long"
+                                ? "bg-[#00D294]/[0.16] text-[#34F5B5] border-[#00D294]/45"
+                                : "border-transparent text-[#90A1B9] hover:text-[#F8FAFC]"
+                            }`}
+                          >
+                            خرید
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`leg-side-short-${idx}`}
+                            aria-pressed={leg.side === "short"}
+                            onClick={() => updateLeg(leg.id, { side: "short" })}
+                            className={`px-2.5 min-h-[40px] md:min-h-0 md:h-6 rounded border font-medium transition-colors cursor-pointer ${
+                              leg.side === "short"
+                                ? "bg-[#FF667F]/[0.16] text-[#FF8CA0] border-[#FF667F]/45"
+                                : "border-transparent text-[#90A1B9] hover:text-[#F8FAFC]"
+                            }`}
+                          >
+                            فروش
+                          </button>
+                        </div>
+
+                        {/* Instrument Toggle */}
+                        <div
+                          role="group"
+                          aria-label="نوع ابزار"
+                          className="inline-flex items-center bg-[#0E1422] border border-[#1E293B] rounded-md p-0.5 gap-0.5"
+                        >
+                          {(
+                            [
+                              { val: "call", label: "Call" },
+                              { val: "put", label: "Put" },
+                              { val: "stock", label: "سهم" },
+                            ] as Array<{ val: LegInstrumentType; label: string }>
+                          ).map((inst) => {
+                            const active = leg.instrumentType === inst.val;
+                            return (
+                              <button
+                                key={inst.val}
+                                type="button"
+                                data-testid={`leg-inst-${inst.val}-${idx}`}
+                                aria-pressed={active}
+                                onClick={() => switchLegInstrument(leg, inst.val)}
+                                className={`px-2 min-h-[40px] md:min-h-0 md:h-6 rounded border font-medium transition-colors cursor-pointer ${
+                                  active
+                                    ? "bg-[#00D294]/[0.14] text-[#34F5B5] border-[#00D294]/45"
+                                    : "border-transparent text-[#90A1B9] hover:text-[#F8FAFC]"
+                                }`}
+                              >
+                                {inst.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeLeg(leg.id)}
+                        disabled={legs.length <= 1}
+                        aria-label="حذف پا"
+                        data-testid={`leg-remove-${idx}`}
+                        className="min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-7 md:w-7 rounded-md border border-[#1E293B] bg-[#0E1422] text-[#90A1B9] hover:text-[#FF667F] hover:border-[#FF667F]/40 inline-flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors shrink-0"
+                      >
+                        <XIcon className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Row 2: Chain Contract Picker (Portal TerminalSelect) or Underlying Badge */}
+                    {isStock ? (
+                      <div className="px-2.5 py-1.5 rounded-md bg-[#0E1422] border border-[#1E293B]/85 flex items-center justify-between text-[11px]">
+                        <span className="text-[#90A1B9]">
+                          دارایی پایه: <strong className="text-[#2DD4BF]">{uaSymbol || "سهم پایه"}</strong>
+                        </span>
+                        <span className="text-[#64748B] text-[10px]">ضریب: ۱ سهم</span>
+                      </div>
+                    ) : (
+                      <TerminalSelect
+                        value={leg.insCode || ""}
+                        options={contractOptions}
+                        onChange={(pickedCode) => {
+                          const picked = choiceByCode.get(pickedCode);
+                          if (picked) {
+                            updateLeg(leg.id, {
+                              insCode: picked.insCode,
+                              symbol: picked.symbol,
+                              strike: picked.strike,
+                              premium: picked.price,
+                              contractSize: picked.contractSize,
+                              dte: picked.dte,
+                              iv: picked.iv,
+                            });
+                          }
+                        }}
+                        searchable
+                        searchPlaceholder="جستجوی نماد یا اعمال..."
+                        ariaLabel="انتخاب قرارداد زنجیره"
+                        className="w-full"
+                        menuWidthClass="min-w-[260px]"
+                      />
+                    )}
+
+                    {/* Row 3: Compact 4-Column Labeled Numeric Grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10.5px]">
+                      <label className="block space-y-0.5">
+                        <span className="text-[#90A1B9] block">اعمال</span>
+                        {isStock ? (
+                          <div className="h-10 md:h-7 px-2 rounded-md bg-[#0E1422]/60 border border-[#1E293B]/60 text-[#64748B] flex items-center justify-center">
+                            —
+                          </div>
+                        ) : (
+                          <input
+                            type="number"
+                            min={0}
+                            value={leg.strike}
+                            aria-label="قیمت اعمال"
+                            onChange={(e) =>
+                              updateLeg(leg.id, { strike: Math.max(0, Number(e.target.value) || 0) })
+                            }
+                            dir="ltr"
+                            className="w-full h-10 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] focus:border-[#00D294] rounded-md text-center text-[#F8FAFC] focus:outline-none"
+                          />
+                        )}
+                      </label>
+
+                      <label className="block space-y-0.5">
+                        <span className="text-[#90A1B9] block truncate">
+                          {isStock ? "قیمت سهم" : "پرمیوم"}
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={leg.premium}
+                          aria-label="پرمیوم یا قیمت سهم"
+                          onChange={(e) =>
+                            updateLeg(leg.id, { premium: Math.max(0, Number(e.target.value) || 0) })
+                          }
+                          dir="ltr"
+                          className="w-full h-10 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] focus:border-[#00D294] rounded-md text-center text-[#F8FAFC] focus:outline-none"
+                        />
+                      </label>
+
+                      <label className="block space-y-0.5">
+                        <span className="text-[#90A1B9] flex items-center justify-between gap-1">
+                          <span>تعداد</span>
+                          <span className="text-[9.5px] text-[#64748B]">
+                            {isStock ? "سهم" : `${formatInt(leg.contractSize)}x`}
+                          </span>
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={leg.quantity}
+                          aria-label="تعداد"
+                          onChange={(e) =>
+                            updateLeg(leg.id, { quantity: Math.max(1, Number(e.target.value) || 1) })
+                          }
+                          dir="ltr"
+                          className="w-full h-10 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] focus:border-[#00D294] rounded-md text-center text-[#F8FAFC] focus:outline-none"
+                        />
+                      </label>
+
+                      <label className="block space-y-0.5">
+                        <span className="text-[#90A1B9] block">DTE</span>
+                        {isStock ? (
+                          <div className="h-10 md:h-7 px-2 rounded-md bg-[#0E1422]/60 border border-[#1E293B]/60 text-[#64748B] flex items-center justify-center">
+                            —
+                          </div>
+                        ) : (
+                          <input
+                            type="number"
+                            min={1}
+                            max={730}
+                            value={leg.dte}
+                            aria-label="روز تا سررسید"
+                            onChange={(e) =>
+                              updateLeg(leg.id, { dte: Math.max(1, Number(e.target.value) || 1) })
+                            }
+                            dir="ltr"
+                            className="w-full h-10 md:h-7 px-1 bg-[#141C2E] border border-[#1E293B] focus:border-[#00D294] rounded-md text-center text-[#F8FAFC] focus:outline-none"
+                          />
+                        )}
+                      </label>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Scenario Sliders Card directly below Strategy Legs */}
+          <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-lg p-3 flex flex-col justify-between gap-2.5 text-[11px]">
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-1.5">
+              <span className="font-semibold text-[#F8FAFC]">تنظیم سناریوی قیمتی و زمانی</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setScenarioSpot(Math.round(effectiveSpot));
+                  setDaysElapsed(0);
+                  setIvShiftPct(0);
+                }}
+                className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:px-1 sm:py-0 rounded-md sm:rounded-none bg-[#00D294]/10 sm:bg-transparent border border-[#00D294]/35 sm:border-0 text-[11px] sm:text-[10.5px] text-[#2CE6AE] hover:underline cursor-pointer inline-flex items-center justify-center"
+              >
+                بازنشانی سناریو
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <div>
+                <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
+                  <span>قیمت فرضی دارایی پایه</span>
+                  <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
+                    {formatInt(scenarioSpot)} (
+                    {formatSignedPct(
+                      effectiveSpot > 0 ? ((scenarioSpot - effectiveSpot) / effectiveSpot) * 100 : 0,
+                      1
+                    )}
+                    )
+                  </bdi>
+                </div>
+                <input
+                  type="range"
+                  data-testid="slider-scenario-spot"
+                  aria-label="قیمت فرضی دارایی پایه"
+                  min={sliderMinSpot}
+                  max={sliderMaxSpot}
+                  step={sliderStep}
+                  value={Math.min(sliderMaxSpot, Math.max(sliderMinSpot, scenarioSpot))}
+                  onChange={(e) => setScenarioSpot(Number(e.target.value))}
+                  className="w-full accent-[#00D294] cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
+                  <span>روزهای سپری‌شده تا سررسید</span>
+                  <span className="text-[#2DD4BF] font-semibold inline-flex items-center gap-1">
+                    <bdi dir="ltr">
+                      {daysElapsed} / {maxDte}
+                    </bdi>
+                    <span>روز</span>
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  data-testid="slider-days-elapsed"
+                  aria-label="روزهای سپری‌شده تا سررسید"
+                  min={0}
+                  max={maxDte}
+                  step={1}
+                  value={daysElapsed}
+                  onChange={(e) => setDaysElapsed(Number(e.target.value))}
+                  className="w-full accent-[#2DD4BF] cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
+                  <span>تغییر نوسان ضمنی (ΔIV)</span>
+                  <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
+                    {ivShiftPct > 0 ? `+${ivShiftPct}%` : `${ivShiftPct}%`}
+                  </bdi>
+                </div>
+                <input
+                  type="range"
+                  data-testid="slider-iv-shift"
+                  aria-label="تغییر نوسان ضمنی"
+                  min={-30}
+                  max={30}
+                  step={1}
+                  value={ivShiftPct}
+                  onChange={(e) => setIvShiftPct(Number(e.target.value))}
+                  className="w-full accent-[#F59E0B] cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div className="text-[10.5px] text-[#90A1B9] border-t border-[#1E293B] pt-2 t-num">
+              نرخ بدون ریسک: <bdi dir="ltr">{analyticsSettings.riskFreeRatePct}%</bdi> · اندازه هر
+              قرارداد اختیار: <bdi dir="ltr">1,000</bdi> سهم
+            </div>
+          </div>
+        </div>
+
+        {/* Left Column in RTL: Sticky 5-Mode Interactive SVG Chart */}
+        <div className="lg:col-span-7 lg:sticky lg:top-3 order-1 lg:order-2 bg-[#0A0F1C] border border-[#1E293B]/85 rounded-lg p-2.5 flex flex-col justify-between min-w-0 max-w-full">
           <div className="space-y-2 mb-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <SegmentedControl
@@ -1688,7 +2065,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 </clipPath>
               </defs>
 
-              {/* Gridlines + Y-axis labels */}
               {chartModel.yTicks.map((val, i) => {
                 const y = chartModel.toY(val);
                 const isZero = Math.abs(val) < 1e-3;
@@ -1716,7 +2092,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 );
               })}
 
-              {/* X-axis ticks */}
               {chartModel.xTicks.map((p, i) => {
                 const x = chartModel.toX(p);
                 return (
@@ -1743,7 +2118,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 );
               })}
 
-              {/* Profit & Loss shaded areas */}
               <path
                 d={chartModel.expiryArea}
                 fill="#00D294"
@@ -1757,7 +2131,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 clipPath={`url(#${lossClipId})`}
               />
 
-              {/* Expiry line split cleanly by green/red clips */}
               <path
                 d={chartModel.expiryLine}
                 fill="none"
@@ -1773,7 +2146,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 clipPath={`url(#${lossClipId})`}
               />
 
-              {/* Scenario T+0 dashed curve */}
               <path
                 d={chartModel.scenarioLine}
                 fill="none"
@@ -1782,7 +2154,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 strokeDasharray="5 4"
               />
 
-              {/* Current spot vertical reference */}
               {effectiveSpot >= chartModel.minPrice && effectiveSpot <= chartModel.maxPrice && (
                 <g>
                   <line
@@ -1806,7 +2177,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 </g>
               )}
 
-              {/* Break-even markers */}
               {summary.breakEvens.map((be, idx) => {
                 if (be.price < chartModel.minPrice || be.price > chartModel.maxPrice) return null;
                 return (
@@ -1822,7 +2192,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 );
               })}
 
-              {/* Crosshair / scenario vertical guide & dots */}
               {inspectedPoint && (
                 <g>
                   <line
@@ -1865,7 +2234,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               onPointerDown={handleSvgPointer}
               onPointerLeave={() => setHoverPrice(null)}
             >
-              {/* Gridlines + Y-axis labels */}
               {greekChartModel.yTicks.map((val, i) => {
                 const y = greekChartModel.toY(val);
                 const isZero = Math.abs(val) < 1e-6;
@@ -1893,7 +2261,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 );
               })}
 
-              {/* X-axis ticks */}
               {greekChartModel.xTicks.map((p, i) => {
                 const x = greekChartModel.toX(p);
                 return (
@@ -1920,7 +2287,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 );
               })}
 
-              {/* Area fill + Greek Curve */}
               <path
                 d={greekChartModel.areaPath}
                 fill={greekChartModel.meta.color}
@@ -1933,7 +2299,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                 strokeWidth={2.2}
               />
 
-              {/* Current spot vertical reference */}
               {effectiveSpot >= greekChartModel.minPrice &&
                 effectiveSpot <= greekChartModel.maxPrice && (
                   <g>
@@ -1958,7 +2323,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
                   </g>
                 )}
 
-              {/* Crosshair guide & active Greek dot */}
               {inspectedGreekPoint && (
                 <g>
                   <line
@@ -1982,314 +2346,6 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               )}
             </svg>
           )}
-        </div>
-
-        {/* 3 Scenario Sliders */}
-        <div className="xl:col-span-4 bg-[#080C17] border border-[#1E293B]/85 rounded-lg p-3 flex flex-col justify-between gap-3 text-[11px]">
-          <div className="flex items-center justify-between border-b border-[#1E293B] pb-1.5">
-            <span className="font-semibold text-[#F8FAFC]">تنظیم سناریوی قیمتی و زمانی</span>
-            <button
-              type="button"
-              onClick={() => {
-                setScenarioSpot(Math.round(effectiveSpot));
-                setDaysElapsed(0);
-                setIvShiftPct(0);
-              }}
-              className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:px-1 sm:py-0 rounded-md sm:rounded-none bg-[#00D294]/10 sm:bg-transparent border border-[#00D294]/35 sm:border-0 text-[11px] sm:text-[10.5px] text-[#2CE6AE] hover:underline cursor-pointer inline-flex items-center justify-center"
-            >
-              بازنشانی سناریو
-            </button>
-          </div>
-
-          <div className="space-y-3 flex-1 flex flex-col justify-center">
-            <div>
-              <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
-                <span>قیمت فرضی دارایی پایه</span>
-                <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
-                  {formatInt(scenarioSpot)} (
-                  {formatSignedPct(
-                    effectiveSpot > 0 ? ((scenarioSpot - effectiveSpot) / effectiveSpot) * 100 : 0,
-                    1
-                  )}
-                  )
-                </bdi>
-              </div>
-              <input
-                type="range"
-                data-testid="slider-scenario-spot"
-                aria-label="قیمت فرضی دارایی پایه"
-                min={sliderMinSpot}
-                max={sliderMaxSpot}
-                step={sliderStep}
-                value={Math.min(sliderMaxSpot, Math.max(sliderMinSpot, scenarioSpot))}
-                onChange={(e) => setScenarioSpot(Number(e.target.value))}
-                className="w-full accent-[#00D294] cursor-pointer"
-              />
-            </div>
-
-            <div>
-              <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
-                <span>روزهای سپری‌شده تا سررسید</span>
-                <span className="text-[#2DD4BF] font-semibold inline-flex items-center gap-1">
-                  <bdi dir="ltr">
-                    {daysElapsed} / {maxDte}
-                  </bdi>
-                  <span>روز</span>
-                </span>
-              </div>
-              <input
-                type="range"
-                data-testid="slider-days-elapsed"
-                aria-label="روزهای سپری‌شده تا سررسید"
-                min={0}
-                max={maxDte}
-                step={1}
-                value={daysElapsed}
-                onChange={(e) => setDaysElapsed(Number(e.target.value))}
-                className="w-full accent-[#2DD4BF] cursor-pointer"
-              />
-            </div>
-
-            <div>
-              <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
-                <span>تغییر نوسان ضمنی (ΔIV)</span>
-                <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
-                  {ivShiftPct > 0 ? `+${ivShiftPct}%` : `${ivShiftPct}%`}
-                </bdi>
-              </div>
-              <input
-                type="range"
-                data-testid="slider-iv-shift"
-                aria-label="تغییر نوسان ضمنی"
-                min={-30}
-                max={30}
-                step={1}
-                value={ivShiftPct}
-                onChange={(e) => setIvShiftPct(Number(e.target.value))}
-                className="w-full accent-[#F59E0B] cursor-pointer"
-              />
-            </div>
-          </div>
-
-          <div className="text-[10.5px] text-[#90A1B9] border-t border-[#1E293B] pt-2 t-num">
-            نرخ بدون ریسک: <bdi dir="ltr">{analyticsSettings.riskFreeRatePct}%</bdi> · اندازه هر
-            قرارداد اختیار: <bdi dir="ltr">1,000</bdi> سهم
-          </div>
-        </div>
-      </div>
-
-      {/* Multi-Leg Strategy Builder Table (up to 4 legs) */}
-      <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-lg overflow-hidden">
-        <div className="px-3 py-2 border-b border-[#1E293B] bg-[#141C2E] flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11.5px] font-semibold text-[#F8FAFC]">
-            پایه‌های استراتژی ({legs.length} از 4 پا)
-          </div>
-          <button
-            type="button"
-            onClick={addEmptyLeg}
-            disabled={legs.length >= 4}
-            data-testid="add-leg-btn"
-            className="px-2.5 min-h-[40px] md:min-h-0 md:h-7 bg-[#00D294]/10 hover:bg-[#00D294]/[0.18] text-[#2CE6AE] border border-[#00D294]/35 rounded-md text-[11px] cursor-pointer disabled:opacity-45 transition-colors"
-          >
-            + افزودن پای جدید
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-[11px] text-center border-collapse t-num">
-            <thead>
-              <tr className="bg-[#141C2E]/70 text-[#90A1B9] border-b border-[#1E293B] whitespace-nowrap">
-                <th className="py-1.5 px-2 font-medium">ابزار</th>
-                <th className="py-1.5 px-2 font-medium">جهت</th>
-                <th className="py-1.5 px-2 font-medium">قرارداد زنجیره</th>
-                <th className="py-1.5 px-2 font-medium">قیمت اعمال</th>
-                <th className="py-1.5 px-2 font-medium">پرمیوم / قیمت</th>
-                <th className="py-1.5 px-2 font-medium">تعداد</th>
-                <th className="py-1.5 px-2 font-medium">اندازه</th>
-                <th className="py-1.5 px-2 font-medium">DTE</th>
-                <th className="py-1.5 px-2 font-medium">حذف</th>
-              </tr>
-            </thead>
-            <tbody>
-              {legs.map((leg) => {
-                const isStock = leg.instrumentType === "stock";
-                const sideChoices = contractChoices.filter((c) => c.type === leg.instrumentType);
-                return (
-                  <tr
-                    key={leg.id}
-                    className="border-b border-[#1E293B]/60 last:border-b-0 whitespace-nowrap"
-                  >
-                    <td className="py-1.5 px-1.5">
-                      <select
-                        value={leg.instrumentType}
-                        aria-label="نوع ابزار"
-                        onChange={(e) => {
-                          const nextType = e.target.value as LegInstrumentType;
-                          if (nextType === "stock") {
-                            updateLeg(leg.id, {
-                              instrumentType: "stock",
-                              insCode: undefined,
-                              symbol: uaSymbol || "سهم پایه",
-                              strike: 0,
-                              premium: Math.round(effectiveSpot),
-                              quantity: leg.contractSize >= 100 ? leg.contractSize : 1000,
-                              contractSize: 1,
-                            });
-                          } else {
-                            const match = contractChoices.find((c) => c.type === nextType);
-                            updateLeg(leg.id, {
-                              instrumentType: nextType,
-                              insCode: match?.insCode,
-                              symbol: match?.symbol ?? "دلخواه",
-                              strike: match?.strike ?? Math.round(effectiveSpot),
-                              premium: match?.price ?? 100,
-                              quantity: 1,
-                              contractSize: match?.contractSize ?? 1000,
-                              dte: match?.dte ?? 30,
-                              iv: match?.iv ?? fallbackHv,
-                            });
-                          }
-                        }}
-                        className="h-9 md:h-7 px-2 bg-[#141C2E] border border-[#1E293B] rounded-md text-[#F8FAFC]"
-                      >
-                        <option value="call">اختیار خرید (Call)</option>
-                        <option value="put">اختیار فروش (Put)</option>
-                        <option value="stock">دارایی پایه (سهم)</option>
-                      </select>
-                    </td>
-
-                    <td className="py-1.5 px-1.5">
-                      <select
-                        value={leg.side}
-                        aria-label="جهت معامله"
-                        onChange={(e) => updateLeg(leg.id, { side: e.target.value as LegSide })}
-                        className={`h-9 md:h-7 px-2 bg-[#141C2E] border border-[#1E293B] rounded-md font-medium ${
-                          leg.side === "long" ? "text-[#00D294]" : "text-[#FF667F]"
-                        }`}
-                      >
-                        <option value="long">خرید (Long)</option>
-                        <option value="short">فروش (Short)</option>
-                      </select>
-                    </td>
-
-                    <td className="py-1.5 px-1.5">
-                      {isStock ? (
-                        <span className="text-[#2DD4BF] font-medium">{uaSymbol || "سهم پایه"}</span>
-                      ) : (
-                        <select
-                          value={leg.insCode || ""}
-                          aria-label="انتخاب قرارداد از زنجیره"
-                          onChange={(e) => {
-                            const picked = choiceByCode.get(e.target.value);
-                            if (picked) {
-                              updateLeg(leg.id, {
-                                insCode: picked.insCode,
-                                symbol: picked.symbol,
-                                strike: picked.strike,
-                                premium: picked.price,
-                                contractSize: picked.contractSize,
-                                dte: picked.dte,
-                                iv: picked.iv,
-                              });
-                            }
-                          }}
-                          className="h-9 md:h-7 px-2 bg-[#141C2E] border border-[#1E293B] rounded-md text-[#F8FAFC] max-w-[190px]"
-                        >
-                          <option value="">سفارشی ({leg.symbol || "دستی"})</option>
-                          {sideChoices.map((c) => (
-                            <option key={c.insCode} value={c.insCode}>
-                              {c.symbol} · {formatInt(c.strike)} · {formatJalaliDate(c.endDate)}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </td>
-
-                    <td className="py-1.5 px-1.5">
-                      {isStock ? (
-                        <span className="text-[#64748B]">—</span>
-                      ) : (
-                        <input
-                          type="number"
-                          min={0}
-                          value={leg.strike}
-                          aria-label="قیمت اعمال"
-                          onChange={(e) =>
-                            updateLeg(leg.id, { strike: Math.max(0, Number(e.target.value) || 0) })
-                          }
-                          dir="ltr"
-                          className="w-20 h-9 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] rounded-md text-center text-[#F8FAFC]"
-                        />
-                      )}
-                    </td>
-
-                    <td className="py-1.5 px-1.5">
-                      <input
-                        type="number"
-                        min={0}
-                        value={leg.premium}
-                        aria-label="پرمیوم یا قیمت سهم"
-                        onChange={(e) =>
-                          updateLeg(leg.id, { premium: Math.max(0, Number(e.target.value) || 0) })
-                        }
-                        dir="ltr"
-                        className="w-20 h-9 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] rounded-md text-center text-[#F8FAFC]"
-                      />
-                    </td>
-
-                    <td className="py-1.5 px-1.5">
-                      <input
-                        type="number"
-                        min={1}
-                        value={leg.quantity}
-                        aria-label="تعداد"
-                        onChange={(e) =>
-                          updateLeg(leg.id, { quantity: Math.max(1, Number(e.target.value) || 1) })
-                        }
-                        dir="ltr"
-                        className="w-16 h-9 md:h-7 px-1.5 bg-[#141C2E] border border-[#1E293B] rounded-md text-center text-[#F8FAFC]"
-                      />
-                    </td>
-
-                    <td className="py-1.5 px-1.5 text-[#90A1B9]">
-                      {isStock ? "1 سهم" : formatInt(leg.contractSize)}
-                    </td>
-
-                    <td className="py-1.5 px-1.5">
-                      {isStock ? (
-                        <span className="text-[#64748B]">—</span>
-                      ) : (
-                        <input
-                          type="number"
-                          min={1}
-                          max={730}
-                          value={leg.dte}
-                          aria-label="روز تا سررسید"
-                          onChange={(e) =>
-                            updateLeg(leg.id, { dte: Math.max(1, Number(e.target.value) || 1) })
-                          }
-                          dir="ltr"
-                          className="w-14 h-9 md:h-7 px-1 bg-[#141C2E] border border-[#1E293B] rounded-md text-center text-[#F8FAFC]"
-                        />
-                      )}
-                    </td>
-
-                    <td className="py-1.5 px-1.5">
-                      <button
-                        type="button"
-                        onClick={() => removeLeg(leg.id)}
-                        disabled={legs.length <= 1}
-                        aria-label="حذف پا"
-                        className="p-2 md:p-1 rounded-md text-[#90A1B9] hover:text-[#FF667F] cursor-pointer disabled:opacity-30"
-                      >
-                        <XIcon className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
         </div>
       </div>
     </div>
