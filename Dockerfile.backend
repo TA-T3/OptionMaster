@@ -9,4 +9,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python3 -m src.seed && uvicorn src.api:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python3 -c 'from src.seed import ensure_seeded; ensure_seeded()' && uvicorn src.api:app --host 0.0.0.0 --port 8000"]
