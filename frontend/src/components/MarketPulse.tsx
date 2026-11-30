@@ -29,11 +29,24 @@ interface MarketPulseProps {
 }
 
 type BreadthTarget = "options" | "underlyings";
+type ConcentrationScale = "log" | "linear";
 
 const BREADTH_ITEMS: Array<SegmentedItem<BreadthTarget>> = [
   { value: "options", label: "قراردادهای اختیار" },
   { value: "underlyings", label: "دارایی‌های پایه" },
 ];
+
+const SCALE_ITEMS: Array<SegmentedItem<ConcentrationScale>> = [
+  { value: "log", label: "لگاریتمی" },
+  { value: "linear", label: "خطی" },
+];
+
+function formatCappedChangePct(pct: number): string {
+  if (!Number.isFinite(pct)) return "0.0%";
+  if (pct > 999) return "> +999%";
+  if (pct < -999) return "< -999%";
+  return formatSignedPct(pct, 1);
+}
 
 export const MarketPulse: React.FC<MarketPulseProps> = ({
   items,
@@ -46,6 +59,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
   onSelectContract,
 }) => {
   const [breadthTarget, setBreadthTarget] = useState<BreadthTarget>("options");
+  const [concentrationScale, setConcentrationScale] = useState<ConcentrationScale>("log");
 
   const report = useMemo(
     () =>
@@ -60,6 +74,10 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
     breadthTarget === "options" ? report.optionBreadth : report.underlyingBreadth;
   const maxHistCount = Math.max(1, ...report.histogram.map((b) => b.count));
   const maxUnderlyingVal = Math.max(1, ...report.topUnderlyings.map((u) => u.totalValue));
+  const maxUnderlyingLogVal = Math.max(
+    0.001,
+    ...report.topUnderlyings.map((u) => Math.log10(u.totalValue + 1))
+  );
 
   const totalMarketValFmt = formatValueRials(report.callPutSummary.totalValue);
   const callValFmt = formatValueRials(report.callPutSummary.callValue);
@@ -138,7 +156,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
               </div>
               <div className={`text-[10.5px] font-medium ${pctColor}`}>
                 <bdi dir="ltr" className="inline-block">
-                  {formatSignedPct(m.changePct, 1)}
+                  {formatCappedChangePct(m.changePct)}
                 </bdi>
               </div>
             </>
@@ -146,7 +164,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
             <>
               <div className={`font-bold text-[12px] ${pctColor}`}>
                 <bdi dir="ltr" className="inline-block">
-                  {formatSignedPct(m.changePct, 1)}
+                  {formatCappedChangePct(m.changePct)}
                 </bdi>
               </div>
               <div className="text-[10px] text-[#90A1B9]">
@@ -486,9 +504,17 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 </h3>
                 <span className="text-[10.5px] text-[#90A1B9]">(بر حسب میلیارد ریال)</span>
               </div>
-              <span className="text-[10.5px] text-[#90A1B9]">
-                برای باز کردن زنجیره هر دارایی روی ستون کلیک کنید
-              </span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <SegmentedControl
+                  value={concentrationScale}
+                  items={SCALE_ITEMS}
+                  onChange={setConcentrationScale}
+                  ariaLabel="مقیاس محور عمودی تمرکز ارزش معاملات"
+                />
+                <span className="text-[10.5px] text-[#90A1B9]">
+                  برای باز کردن زنجیره هر دارایی روی ستون کلیک کنید
+                </span>
+              </div>
             </div>
 
             {report.topUnderlyings.length === 0 ? (
@@ -504,8 +530,13 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                   }}
                 >
                   {report.topUnderlyings.map((ua) => {
-                    const barHeightPct =
-                      ua.totalValue > 0 ? Math.max(8, (ua.totalValue / maxUnderlyingVal) * 100) : 0;
+                    const ratio =
+                      ua.totalValue > 0
+                        ? concentrationScale === "log"
+                          ? Math.log10(ua.totalValue + 1) / maxUnderlyingLogVal
+                          : ua.totalValue / maxUnderlyingVal
+                        : 0;
+                    const barHeightPct = ua.totalValue > 0 ? Math.max(8, ratio * 100) : 0;
                     const valueBillion = ua.totalValue / 1e9;
                     const href = buildAppUrl("/", { u: ua.uaSymbol });
 
