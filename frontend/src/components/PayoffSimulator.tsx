@@ -1549,13 +1549,16 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
         </div>
       </div>
 
-      {/* 2-Column Workspace: Right = Strategy Legs & Sliders | Left = Sticky 5-Mode SVG Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        {/* Right Column in RTL: Inputs (Strategy Legs + Scenario Sliders) */}
-        <div className="lg:col-span-5 order-2 lg:order-1 space-y-3 min-w-0 max-w-full">
+      {/* 2-Column Workspace: Right = Full-Height Strategy Legs | Left = SVG Chart + Compact Scenario Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        {/* Right Column in RTL: Unified Full-Height Strategy Legs Card */}
+        <div
+          data-testid="payoff-right-col"
+          className="lg:col-span-5 order-2 lg:order-1 flex flex-col min-w-0 max-w-full"
+        >
           {/* Strategy Legs Card Stack */}
-          <div className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden">
-            <div className="px-3 py-2 border-b border-[#1E293B] bg-[#141C2E] flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-[#0E1422] border border-[#1E293B]/85 rounded-lg overflow-hidden h-full flex flex-col">
+            <div className="shrink-0 px-3 py-2 border-b border-[#1E293B] bg-[#141C2E] flex flex-wrap items-center justify-between gap-2">
               <div className="text-[11.5px] font-semibold text-[#F8FAFC] t-num">
                 پایه‌های استراتژی (<bdi dir="ltr">{legs.length}</bdi> از <bdi dir="ltr">4</bdi> پا)
               </div>
@@ -1572,7 +1575,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
 
             <div
               data-testid="payoff-legs-list"
-              className="p-2.5 space-y-2 max-h-[360px] overflow-y-auto"
+              className="p-2.5 space-y-2 flex-1 overflow-y-auto max-h-[540px]"
             >
               {legs.map((leg, idx) => {
                 const isStock = leg.instrumentType === "stock";
@@ -1805,103 +1808,17 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               })}
             </div>
           </div>
-
-          {/* Scenario Sliders Card directly below Strategy Legs */}
-          <div className="bg-[#080C17] border border-[#1E293B]/85 rounded-lg p-3 flex flex-col justify-between gap-2.5 text-[11px]">
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-1.5">
-              <span className="font-semibold text-[#F8FAFC]">تنظیم سناریوی قیمتی و زمانی</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setScenarioSpot(Math.round(effectiveSpot));
-                  setDaysElapsed(0);
-                  setIvShiftPct(0);
-                }}
-                className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:px-1 sm:py-0 rounded-md sm:rounded-none bg-[#00D294]/10 sm:bg-transparent border border-[#00D294]/35 sm:border-0 text-[11px] sm:text-[10.5px] text-[#2CE6AE] hover:underline cursor-pointer inline-flex items-center justify-center"
-              >
-                بازنشانی سناریو
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              <div>
-                <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
-                  <span>قیمت فرضی دارایی پایه</span>
-                  <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
-                    {formatInt(scenarioSpot)} (
-                    {formatSignedPct(
-                      effectiveSpot > 0 ? ((scenarioSpot - effectiveSpot) / effectiveSpot) * 100 : 0,
-                      1
-                    )}
-                    )
-                  </bdi>
-                </div>
-                <input
-                  type="range"
-                  data-testid="slider-scenario-spot"
-                  aria-label="قیمت فرضی دارایی پایه"
-                  min={sliderMinSpot}
-                  max={sliderMaxSpot}
-                  step={sliderStep}
-                  value={Math.min(sliderMaxSpot, Math.max(sliderMinSpot, scenarioSpot))}
-                  onChange={(e) => setScenarioSpot(Number(e.target.value))}
-                  className="w-full accent-[#00D294] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
-                  <span>روزهای سپری‌شده تا سررسید</span>
-                  <span className="text-[#2DD4BF] font-semibold inline-flex items-center gap-1">
-                    <bdi dir="ltr">
-                      {daysElapsed} / {maxDte}
-                    </bdi>
-                    <span>روز</span>
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  data-testid="slider-days-elapsed"
-                  aria-label="روزهای سپری‌شده تا سررسید"
-                  min={0}
-                  max={maxDte}
-                  step={1}
-                  value={daysElapsed}
-                  onChange={(e) => setDaysElapsed(Number(e.target.value))}
-                  className="w-full accent-[#2DD4BF] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[#90A1B9] mb-1 t-num">
-                  <span>تغییر نوسان ضمنی (ΔIV)</span>
-                  <bdi dir="ltr" className="text-[#F8FAFC] font-semibold">
-                    {ivShiftPct > 0 ? `+${ivShiftPct}%` : `${ivShiftPct}%`}
-                  </bdi>
-                </div>
-                <input
-                  type="range"
-                  data-testid="slider-iv-shift"
-                  aria-label="تغییر نوسان ضمنی"
-                  min={-30}
-                  max={30}
-                  step={1}
-                  value={ivShiftPct}
-                  onChange={(e) => setIvShiftPct(Number(e.target.value))}
-                  className="w-full accent-[#F59E0B] cursor-pointer"
-                />
-              </div>
-            </div>
-
-            <div className="text-[10.5px] text-[#90A1B9] border-t border-[#1E293B] pt-2 t-num">
-              نرخ بدون ریسک: <bdi dir="ltr">{analyticsSettings.riskFreeRatePct}%</bdi> · اندازه هر
-              قرارداد اختیار: <bdi dir="ltr">1,000</bdi> سهم
-            </div>
-          </div>
         </div>
 
-        {/* Left Column in RTL: Sticky 5-Mode Interactive SVG Chart */}
-        <div className="lg:col-span-7 lg:sticky lg:top-3 order-1 lg:order-2 bg-[#0A0F1C] border border-[#1E293B]/85 rounded-lg p-2.5 flex flex-col justify-between min-w-0 max-w-full">
+        {/* Left Column in RTL: 5-Mode Interactive SVG Chart + Compact Horizontal Scenario Card */}
+        <div
+          data-testid="payoff-left-col"
+          className="lg:col-span-7 order-1 lg:order-2 flex flex-col gap-3 min-w-0 max-w-full"
+        >
+          <div
+            data-testid="payoff-chart-card"
+            className="bg-[#0A0F1C] border border-[#1E293B]/85 rounded-lg p-2.5 flex-1 flex flex-col justify-between min-w-0 max-w-full"
+          >
           <div className="space-y-2 mb-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <SegmentedControl
@@ -2036,6 +1953,7 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
             )}
           </div>
 
+          <div className="flex-1 flex items-center">
           {chartMode === "payoff" && chartModel && (
             <svg
               viewBox={`0 0 ${svgW} ${svgH}`}
@@ -2346,6 +2264,112 @@ export const PayoffSimulator: React.FC<PayoffSimulatorProps> = ({
               )}
             </svg>
           )}
+          </div>
+          </div>
+
+          {/* Compact Horizontal Scenario Sliders Card directly below Chart */}
+          <div
+            data-testid="payoff-scenario-card"
+            className="bg-[#080C17] border border-[#1E293B]/85 rounded-lg p-3 space-y-2.5 text-[11px] shrink-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E293B] pb-2">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
+                <span className="font-semibold text-[#F8FAFC] whitespace-nowrap">
+                  تنظیم سناریوی قیمتی و زمانی
+                </span>
+                <span className="text-[10.5px] text-[#90A1B9] t-num">
+                  نرخ بدون ریسک: <bdi dir="ltr">{analyticsSettings.riskFreeRatePct}%</bdi> · اندازه قرارداد:{" "}
+                  <bdi dir="ltr">1,000</bdi> سهم
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setScenarioSpot(Math.round(effectiveSpot));
+                  setDaysElapsed(0);
+                  setIvShiftPct(0);
+                }}
+                className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:px-1.5 sm:py-0.5 rounded-md sm:rounded bg-[#00D294]/10 sm:bg-transparent border border-[#00D294]/35 sm:border-0 text-[11px] sm:text-[10.5px] text-[#2CE6AE] hover:underline cursor-pointer inline-flex items-center justify-center whitespace-nowrap shrink-0"
+              >
+                بازنشانی سناریو
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Slider 1: Spot Price */}
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[#90A1B9] mb-1 t-num">
+                  <span className="truncate">قیمت پایه</span>
+                  <bdi dir="ltr" className="text-[#F8FAFC] font-semibold whitespace-nowrap">
+                    {formatInt(scenarioSpot)} (
+                    {formatSignedPct(
+                      effectiveSpot > 0 ? ((scenarioSpot - effectiveSpot) / effectiveSpot) * 100 : 0,
+                      1
+                    )}
+                    )
+                  </bdi>
+                </div>
+                <input
+                  type="range"
+                  data-testid="slider-scenario-spot"
+                  aria-label="قیمت فرضی دارایی پایه"
+                  min={sliderMinSpot}
+                  max={sliderMaxSpot}
+                  step={sliderStep}
+                  value={Math.min(sliderMaxSpot, Math.max(sliderMinSpot, scenarioSpot))}
+                  onChange={(e) => setScenarioSpot(Number(e.target.value))}
+                  className="w-full accent-[#00D294] cursor-pointer"
+                />
+              </div>
+
+              {/* Slider 2: Days Elapsed */}
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[#90A1B9] mb-1 t-num">
+                  <span className="truncate">روزهای سپری‌شده</span>
+                  <span className="text-[#2DD4BF] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+                    <bdi dir="ltr">
+                      {daysElapsed} / {maxDte}
+                    </bdi>
+                    <span>روز</span>
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  data-testid="slider-days-elapsed"
+                  aria-label="روزهای سپری‌شده تا سررسید"
+                  min={0}
+                  max={maxDte}
+                  step={1}
+                  value={daysElapsed}
+                  onChange={(e) => setDaysElapsed(Number(e.target.value))}
+                  className="w-full accent-[#2DD4BF] cursor-pointer"
+                />
+              </div>
+
+              {/* Slider 3: IV Shift */}
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[#90A1B9] mb-1 t-num">
+                  <span className="truncate">
+                    تغییر نوسان (<bdi dir="ltr">ΔIV</bdi>)
+                  </span>
+                  <bdi dir="ltr" className="text-[#F8FAFC] font-semibold whitespace-nowrap">
+                    {ivShiftPct > 0 ? `+${ivShiftPct}%` : `${ivShiftPct}%`}
+                  </bdi>
+                </div>
+                <input
+                  type="range"
+                  data-testid="slider-iv-shift"
+                  aria-label="تغییر نوسان ضمنی"
+                  min={-30}
+                  max={30}
+                  step={1}
+                  value={ivShiftPct}
+                  onChange={(e) => setIvShiftPct(Number(e.target.value))}
+                  className="w-full accent-[#F59E0B] cursor-pointer"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
